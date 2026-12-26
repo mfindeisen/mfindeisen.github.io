@@ -41,9 +41,16 @@ jobs:
       - name: Type check
         run: pnpm run typecheck
 
+      - name: Lint
+        run: pnpm run lint
+
       # Since you are deploying to https://mfindeisen.github.io directly, no --base flag is needed.
       - name: Build
         run: pnpm run build
+
+      # Runs against the build above in the Chrome that is installed on the runner
+      - name: Browser tests
+        run: pnpm exec playwright test
 
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
