@@ -10,9 +10,10 @@ This is the portfolio site of Matthias Findeisen. It opens on a 3D Earth. Scroll
 - The real night sky behind it: the ~9,100 stars of the Yale Bright Star Catalog at their true positions, brightnesses and colours, over ESO's photographic panorama of the Milky Way, aligned to the catalogue. The view faces the Galactic centre.
 - A scroll-driven transition from sphere to cube to unfolded net. The net lines up with the projection of the map that replaces it.
 - A MapLibre GL map (MapTiler tiles) with a flight to Erbil and a list of places, each with photo galleries and 360° panoramas.
-- Portfolio and showcase overlays covering experience, skills and selected projects, among them the open-source RTI toolset, HumanitySync and KurdîHub.
-- Accessibility basics: keyboard-operable dialogs (Esc closes them, focus stays trapped inside) and support for `prefers-reduced-motion`.
-- Fallbacks: without WebGL the portfolio opens directly, without JavaScript a short contact card is shown.
+- A before/after slider that lays a Corona spy satellite photograph of Erbil from August 1968 over today's map.
+- Portfolio and showcase overlays covering experience, skills and selected projects, among them the open-source RTI toolset, HumanitySync and KurdîHub. Both overlays are available in English and German; the rest of the page is English.
+- Accessibility: the places, galleries and dialogs work with the keyboard alone (Esc closes a dialog, focus stays inside and returns to where it was). With `prefers-reduced-motion` nothing moves by itself.
+- Fallbacks: without WebGL, or if the map cannot be loaded, the portfolio opens instead. Without JavaScript a short contact card is shown.
 - A few hidden extras. Press `H` on the start screen to list them, or long-press on a phone.
 
 ## Getting started
@@ -26,16 +27,24 @@ pnpm install
 pnpm run dev
 ```
 
+pnpm does not have to be installed: `npx pnpm@11 <command>` works too.
+
 Other scripts:
 
 ```bash
 pnpm run build      # production build into dist/
 pnpm run preview    # serve the production build
 pnpm run typecheck  # TypeScript type check
-pnpm run build:sky  # regenerate public/static/textures/sky/ from the star catalogue and the Milky Way panorama
+pnpm run lint       # oxlint
+pnpm test           # production build plus Playwright browser tests (needs Chrome)
+pnpm run build:sky     # regenerate public/static/textures/sky/ from the star catalogue and the Milky Way panorama
+pnpm run build:photos  # turn JPEGs in public/static/textures/photos/ into WebP plus thumbnails
+pnpm run build:corona  # cut the 1968 satellite frames into map tiles (needs Python with numpy and Pillow)
 ```
 
 ### MapTiler API key
+
+The tests replace MapTiler with a local stand-in, so they need no key.
 
 The MapTiler key in `App.ts` is restricted to `mfindeisen.github.io`. For local development, put your own key in `public/.env.local`. Vite uses `public/` as its root, so it reads env files from there.
 
@@ -71,7 +80,8 @@ Example: `https://mfindeisen.github.io/?morph=classic`
 mfindeisen.github.io/
 ├── vite.config.js             # Vite config (root is public/, publicDir is public/static/)
 ├── package.json
-├── scripts/build-sky.mjs      # Builds the star catalogue and Milky Way assets
+├── scripts/                   # Build the sky, photo and 1968 satellite assets
+├── tests/                     # Playwright browser tests
 └── public/
     ├── index.html             # Entry point, overlays and meta tags
     ├── impressum.html         # Legal notice (German)
@@ -84,11 +94,13 @@ mfindeisen.github.io/
         ├── main.ts            # Bootstrap
         ├── core/App.ts        # Scroll and journey state
         ├── earth/             # Globe, morph geometry, cube unfold, lighting, starfield
-        ├── map/               # MapLibre integration
-        ├── ui/                # Overlays, modals, tooltips, touch handling
+        ├── map/               # MapLibre integration and the 1968 comparison
+        ├── places/            # Places list, pins, clusters and popups
+        ├── ui/                # Overlays, tooltips, touch handling
+        ├── ui/media/          # Photo, 360° and gallery dialogs
         ├── effects/           # Easter eggs
-        ├── data/places.ts     # Places and photos shown on the map
-        └── PlacesManager.ts   # Map markers, popups and the places list
+        ├── i18n/              # German texts for the overlays (English lives in index.html)
+        └── data/places.ts     # Places and photos shown on the map
 ```
 
 ## Tech stack
@@ -99,11 +111,12 @@ mfindeisen.github.io/
 - Photo Sphere Viewer for the panoramas
 - Custom CSS on top of the Tailwind CSS v4 base styles
 - Outfit font, self-hosted via Fontsource (no requests to Google Fonts)
-- GitHub Pages, deployed by GitHub Actions on every push to `main` after a type check
+- GitHub Pages, deployed by GitHub Actions on every push to `main` once type check, lint and browser tests pass
 
 ## Credits
 
 - Milky Way: [ESO/S. Brunier](https://www.eso.org/public/images/eso0932a/), CC BY 4.0, reprojected to equatorial coordinates.
+- Erbil in 1968: Corona satellite photograph of 7 August 1968, CAST, University of Arkansas / USGS.
 - Stars: Yale Bright Star Catalog, 5th revised edition (Hoffleit & Warren), via [brettonw/YaleBrightStarCatalog](https://github.com/brettonw/YaleBrightStarCatalog).
 
 ## License
