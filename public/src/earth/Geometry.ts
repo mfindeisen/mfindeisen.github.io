@@ -1,10 +1,16 @@
 import * as THREE from 'three';
-import { CubeUnfold, getMorphStyle } from './CubeUnfold.js';
+import { CubeUnfold } from './CubeUnfold.js';
+import type { EarthUnfold } from './unfold/EarthUnfold.js';
+import { MapUnfold } from './unfold/MapUnfold.js';
+import { MorphDeck, getRequestedMorphStyle, type MorphStyle } from './unfold/morphStyles.js';
+import { createShape } from './unfold/shapes/index.js';
 import { MathUtils } from '../utils/MathUtils.js';
 import { isSmallOrTouchScreen } from '../utils/device.js';
 import { COLOR_GRADE_APPLY_GLSL, COLOR_GRADE_GLSL, NIGHT_EMISSIVE, OCEAN_GLOSS_GLSL, SURFACE_UNIFORMS_GLSL, type SurfaceUniforms, nightLightsGlsl } from './SurfaceShader.js';
 
 const CLOUD_OPACITY = 0.9;
+// Progress at which the clouds come back over the flat plane that replaced the net
+const CLOUD_RETURN = 0.82;
 
 // Many phone GPUs cap textures at 4096 px, so small screens get the half-resolution maps
 const SMALL_SCREEN = isSmallOrTouchScreen();
@@ -58,7 +64,14 @@ export class Geometry {
     spherePlane!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
     cloudLayer!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
     atmosphere!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
-    cubeUnfold: CubeUnfold | null;
+    /** Cuts the globe open and turns it into the map. The classic morph does without. */
+    unfold: EarthUnfold | null;
+    morphStyle: MorphStyle;
+    /** The style after this one, or null if the URL asks for a single style */
+    private nextMorphStyle: MorphStyle | null;
+    private morphDeck = new MorphDeck();
+    /** Building a net takes up to a few hundred milliseconds, so each one is kept */
+    private unfolds = new Map<MorphStyle, EarthUnfold | null>();
     surfaceUniforms: SurfaceUniforms;
     vitality: number;
     flash: number;
@@ -66,7 +79,6 @@ export class Geometry {
 
     constructor(scene: THREE.Scene) {
         this.scene = scene;
-        this.cubeUnfold = null;
         this.vitality = 1;
         this.flash = 0;
         this.baseGrade = { m: IDENTITY_GRADE.slice(), o: [0, 0, 0] };
@@ -84,11 +96,42 @@ export class Geometry {
         this.createAtmosphere();
         this.createCloudLayer();
 
-        const style = getMorphStyle();
-        if (style !== 'classic') {
-            const { map, emissiveMap } = this.spherePlane.material;
-            this.cubeUnfold = new CubeUnfold(scene, map, style, emissiveMap, this.surfaceUniforms);
+        const requested = getRequestedMorphStyle();
+        this.morphStyle = requested ?? this.morphDeck.draw();
+        this.nextMorphStyle = requested ? null : this.morphDeck.draw();
+        this.unfold = this.getUnfold(this.morphStyle);
+    }
+
+    private getUnfold(style: MorphStyle): EarthUnfold | null {
+        let unfold = this.unfolds.get(style);
+        if (unfold === undefined) {
+            unfold = this.createUnfold(style);
+            this.unfolds.set(style, unfold);
         }
+        return unfold;
+    }
+
+    private createUnfold(style: MorphStyle): EarthUnfold | null {
+        const { map, emissiveMap } = this.spherePlane.material;
+        if (style === 'classic') return null;
+        if (style === 'cube-zoom' || style === 'cube-fade') {
+            return new CubeUnfold(this.scene, map, style, emissiveMap, this.surfaceUniforms);
+        }
+        return new MapUnfold(this.scene, createShape(style), map, emissiveMap, this.surfaceUniforms);
+    }
+
+    /** Build the net of the next journey ahead of time. Does nothing if it is there already. */
+    prepareNextUnfold() {
+        if (this.nextMorphStyle) this.getUnfold(this.nextMorphStyle);
+    }
+
+    /** Switch to the next random style. Only the closed globe looks the same in all of them. */
+    changeUnfold() {
+        if (!this.nextMorphStyle) return;
+        this.unfold?.update(0);
+        this.morphStyle = this.nextMorphStyle;
+        this.nextMorphStyle = this.morphDeck.draw();
+        this.unfold = this.getUnfold(this.morphStyle);
     }
 
     /**
@@ -259,8 +302,8 @@ export class Geometry {
     updateTransformation(progress: number) {
         this.surfaceUniforms.uSurfaceFx.value = 1 - MathUtils.clamp(progress / 0.15, 0, 1);
 
-        if (this.cubeUnfold) {
-            this.updateCubeTransformation(progress);
+        if (this.unfold) {
+            this.updateUnfold(this.unfold, progress);
             if (this.atmosphere) {
                 this.atmosphere.visible = progress === 0;
             }
@@ -286,34 +329,24 @@ export class Geometry {
     }
 
     /**
-     * Sphere → cube → net transition. The regular plane mesh is shown as the sphere at rest
-     * and, for cube-fade only, again as the flat map once the net has faded into it.
+     * Transition through a net. The regular plane mesh is shown as the sphere at rest and, if the
+     * net fades into it at the end, again as the flat map.
      */
-    updateCubeTransformation(progress: number) {
-        const cubeUnfold = this.cubeUnfold;
-        if (!cubeUnfold) return;
-        const { unfoldEnd, fadeEnd } = cubeUnfold.stages;
-        const fadesIntoPlane = cubeUnfold.style === 'cube-fade';
+    updateUnfold(unfold: EarthUnfold, progress: number) {
+        const fade = unfold.fade(progress);
+        unfold.update(progress);
 
-        cubeUnfold.update(progress);
-
-        if (progress === 0) {
-            this.spherePlane.visible = true;
-            setSphereInfluence(this.spherePlane, 1);
-            this.setPlaneOpacity(1);
-        } else if (!fadesIntoPlane || progress < unfoldEnd) {
-            this.spherePlane.visible = false;
-        } else {
-            this.spherePlane.visible = true;
-            setSphereInfluence(this.spherePlane, 0);
-            this.setPlaneOpacity(progress >= fadeEnd ? 1 : cubeUnfold.stageProgress(progress).fade);
+        this.spherePlane.visible = progress === 0 || fade > 0;
+        if (this.spherePlane.visible) {
+            setSphereInfluence(this.spherePlane, progress === 0 ? 1 : 0);
+            this.setPlaneOpacity(progress === 0 ? 1 : fade);
         }
 
-        if (fadesIntoPlane && progress >= fadeEnd) {
+        if (fade === 1) {
             this.cloudLayer.visible = true;
             setSphereInfluence(this.cloudLayer, 0);
             this.updateCloudLayerScaling(progress);
-            this.cloudLayer.material.opacity *= MathUtils.clamp((progress - fadeEnd) / 0.06, 0, 1);
+            this.cloudLayer.material.opacity *= MathUtils.clamp((progress - CLOUD_RETURN) / 0.06, 0, 1);
         } else {
             const opacity = CLOUD_OPACITY * (1 - MathUtils.clamp(progress / 0.08, 0, 1));
             setSphereInfluence(this.cloudLayer, 1);
@@ -381,8 +414,8 @@ export class Geometry {
         const scrollProgress = 1 - progress;
         let targetTilt = scrollProgress * THREE.MathUtils.degToRad(23.5);
 
-        if (this.cubeUnfold) {
-            targetTilt = this.cubeUnfold.tilt(progress);
+        if (this.unfold) {
+            targetTilt = this.unfold.tilt(progress);
         }
 
         if (progress > 0.85) {
@@ -406,7 +439,7 @@ export class Geometry {
      */
     updateRotation(rotationY: number, cloudRotationY: number, isTransforming: boolean) {
         this.spherePlane.rotation.y = rotationY;
-        this.cubeUnfold?.setRotationY(rotationY);
+        this.unfold?.setRotationY(rotationY);
 
         if (this.atmosphere) {
             this.atmosphere.rotation.y = rotationY;
@@ -485,6 +518,7 @@ export class Geometry {
             this.atmosphere.material.dispose();
         }
 
-        this.cubeUnfold?.destroy();
+        this.unfolds.forEach(unfold => unfold?.destroy());
+        this.unfolds.clear();
     }
 }

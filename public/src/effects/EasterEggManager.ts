@@ -1,6 +1,6 @@
 import type { App } from '../core/App.js';
 import { getIcon, type IconName } from '../utils/Icons.js';
-import { getMorphStyle, type MorphStyle } from '../earth/CubeUnfold.js';
+import { MORPH_STYLES, getRequestedMorphStyle } from '../earth/unfold/morphStyles.js';
 import { t } from '../i18n/i18n.js';
 
 type ColorOp =
@@ -369,24 +369,18 @@ export class EasterEggManager {
     }
 
     renderMorphStyleLinks() {
-        const current = getMorphStyle();
-        const styles: { id: MorphStyle; label: string }[] = [
-            { id: 'cube-zoom', label: t('eggs.morphCubeZoom') },
-            { id: 'cube-fade', label: t('eggs.morphCubeFade') },
-            { id: 'classic', label: t('eggs.morphClassic') }
-        ];
-
-        return styles.map(({ id, label }) => {
+        const requested = getRequestedMorphStyle();
+        return [null, ...MORPH_STYLES].map(id => {
             const url = new URL(window.location.href);
-            if (id === 'cube-zoom') {
-                url.searchParams.delete('morph');
-            } else {
+            if (id) {
                 url.searchParams.set('morph', id);
+            } else {
+                url.searchParams.delete('morph');
             }
-            const active = id === current;
+            const active = id === requested;
             return `
                 <a href="${url.pathname}${url.search}" style="display: flex; align-items: center; gap: 8px; padding: 6px 10px; border-radius: 8px; text-decoration: none; color: ${active ? '#fff' : 'rgba(255, 255, 255, 0.75)'}; background: ${active ? 'rgba(90, 169, 255, 0.25)' : 'rgba(255, 255, 255, 0.06)'}; border: 1px solid ${active ? 'rgba(90, 169, 255, 0.6)' : 'transparent'};">
-                    <span>${label}</span>
+                    <span>${t(`eggs.morph.${id ?? 'random'}`)}</span>
                     ${active ? '<span style="margin-left: auto; font-size: 12px; color: #5aa9ff;">active</span>' : ''}
                 </a>`;
         }).join('');

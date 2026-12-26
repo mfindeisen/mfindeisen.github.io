@@ -13,7 +13,8 @@
     "test": "vite build && playwright test",
     "build:sky": "node scripts/build-sky.mjs",
     "build:photos": "node scripts/build-photos.mjs",
-    "build:corona": "python3 scripts/build-corona-tiles.py"
+    "build:corona": "python3 scripts/build-corona-tiles.py",
+    "build:landmask": "node scripts/build-landmask.mjs"
   },
   "keywords": [
     "threejs",

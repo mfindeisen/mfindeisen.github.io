@@ -1,23 +1,10 @@
 import * as THREE from 'three';
 import { MathUtils } from '../utils/MathUtils.js';
 import { MAP_START_ZOOM, mapHandoffProgress } from '../map/handoff.js';
-import { COLOR_GRADE_APPLY_GLSL, NIGHT_EMISSIVE, OCEAN_GLOSS_GLSL, SURFACE_UNIFORMS_GLSL, type SurfaceUniforms, nightLightsGlsl } from './SurfaceShader.js';
-
-/**
- * Selected via `?morph=` in the URL:
- *   cube-zoom (default)  sphere → cube → net, then the camera zooms into the net until it
- *                        matches the map's start view (lng 0, lat 0) and the map takes over
- *   cube-fade            sphere → cube → net, then the net crossfades into the flat plane
- *   classic              the original sphere → plane morph
- */
-export type MorphStyle = 'cube-zoom' | 'cube-fade' | 'classic';
-
-export function getMorphStyle(): MorphStyle {
-    const param = new URLSearchParams(window.location.search).get('morph');
-    return param === 'classic' || param === 'cube-fade' ? param : 'cube-zoom';
-}
-
-type CubeStyle = Exclude<MorphStyle, 'classic'>;
+import type { SurfaceUniforms } from './SurfaceShader.js';
+import type { EarthUnfold } from './unfold/EarthUnfold.js';
+import { createEquirectMaterial } from './unfold/EquirectMaterial.js';
+import type { CubeStyle } from './unfold/morphStyles.js';
 
 /**
  * Progress (0 = sphere, 1 = flat): 0..cubeEnd inflates the sphere into a cube,
@@ -50,9 +37,10 @@ const FACES: { name: FaceName; n: number[]; u: number[]; v: number[] }[] = [
     { name: 'bottom', n: [0, -1, 0], u: [1, 0, 0], v: [0, 0, 1] }
 ];
 
-export class CubeUnfold {
+export class CubeUnfold implements EarthUnfold {
     scene: THREE.Scene;
-    style: CubeStyle;
+    readonly fadesIntoPlane: boolean;
+    readonly zoomsIntoMap: boolean;
     stages: { cubeEnd: number; unfoldEnd: number; fadeEnd: number };
     mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
     material: THREE.MeshStandardMaterial;
@@ -64,7 +52,8 @@ export class CubeUnfold {
 
     constructor(scene: THREE.Scene, earthTexture: THREE.Texture | null, style: CubeStyle, nightTexture: THREE.Texture | null, surfaceUniforms: SurfaceUniforms) {
         this.scene = scene;
-        this.style = style;
+        this.fadesIntoPlane = style === 'cube-fade';
+        this.zoomsIntoMap = style === 'cube-zoom';
         this.stages = STAGES[style];
         this.vertsPerFace = (SEGMENTS + 1) * (SEGMENTS + 1);
 
@@ -75,7 +64,12 @@ export class CubeUnfold {
         this.faceIndex = new Uint8Array(total);
 
         const geometry = this.buildGeometry();
-        this.material = this.buildMaterial(earthTexture, nightTexture, surfaceUniforms);
+        this.material = createEquirectMaterial({
+            day: earthTexture,
+            night: nightTexture,
+            surface: surfaceUniforms,
+            transparent: this.fadesIntoPlane
+        });
 
         this.mesh = new THREE.Mesh(geometry, this.material);
         this.mesh.visible = false;
@@ -133,50 +127,6 @@ export class CubeUnfold {
         return geometry;
     }
 
-    /**
-     * Samples the equirectangular texture per pixel from the sphere direction, so the
-     * Earth stays correctly mapped on cube faces and in the net. Gradients come from
-     * whichever u candidate is continuous at this pixel (Tarini's trick), which avoids a
-     * mipmap seam at the antimeridian. Only the gradients are selected, never the
-     * coordinate, so neighbouring pixels picking different candidates can't blow up mips.
-     */
-    buildMaterial(earthTexture: THREE.Texture | null, nightTexture: THREE.Texture | null, surfaceUniforms: SurfaceUniforms) {
-        const material = new THREE.MeshStandardMaterial({
-            map: earthTexture,
-            emissiveMap: nightTexture,
-            ...NIGHT_EMISSIVE,
-            side: THREE.DoubleSide,
-            metalness: 0,
-            roughness: 1,
-            transparent: this.style === 'cube-fade'
-        });
-
-        material.onBeforeCompile = (shader) => {
-            Object.assign(shader.uniforms, surfaceUniforms);
-            shader.vertexShader = shader.vertexShader
-                .replace('#include <common>', '#include <common>\nattribute vec3 aDir;\nvarying vec3 vDir;')
-                .replace('#include <begin_vertex>', '#include <begin_vertex>\nvDir = aDir;');
-
-            shader.fragmentShader = shader.fragmentShader
-                .replace('#include <common>', `#include <common>\nvarying vec3 vDir;\n${SURFACE_UNIFORMS_GLSL}`)
-                .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>\n${OCEAN_GLOSS_GLSL}`)
-                .replace('#include <emissivemap_fragment>', nightLightsGlsl('textureGrad(emissiveMap, vec2(eqU1, eqV), eqDx, eqDy)'))
-                .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>\n${COLOR_GRADE_APPLY_GLSL}`)
-                .replace('#include <map_fragment>', `
-                    vec3 eqDir = normalize(vDir);
-                    float eqU1 = atan(eqDir.x, eqDir.z) / 6.28318530718 + 0.5;
-                    float eqU2 = fract(eqU1 + 0.5) - 0.5;
-                    float eqV = 1.0 - acos(clamp(eqDir.y, -1.0, 1.0)) / PI;
-                    bool eqUseU1 = fwidth(eqU1) <= fwidth(eqU2);
-                    vec2 eqDx = vec2(eqUseU1 ? dFdx(eqU1) : dFdx(eqU2), dFdx(eqV));
-                    vec2 eqDy = vec2(eqUseU1 ? dFdy(eqU1) : dFdy(eqU2), dFdy(eqV));
-                    diffuseColor *= textureGrad(map, vec2(eqU1, eqV), eqDx, eqDy);
-                `);
-        };
-
-        return material;
-    }
-
     stageProgress(progress: number) {
         const { cubeEnd, unfoldEnd, fadeEnd } = this.stages;
         const clamp01 = (x: number) => MathUtils.clamp(x, 0, 1);
@@ -190,6 +140,10 @@ export class CubeUnfold {
 
     tilt(progress: number) {
         return TILT * (1 - this.stageProgress(progress).cube);
+    }
+
+    fade(progress: number) {
+        return this.fadesIntoPlane ? this.stageProgress(progress).fade : 0;
     }
 
     /**
@@ -254,7 +208,7 @@ export class CubeUnfold {
 
     update(progress: number) {
         const { cubeEnd, fadeEnd } = this.stages;
-        this.mesh.visible = progress > 0 && (this.style === 'cube-zoom' || progress < fadeEnd);
+        this.mesh.visible = progress > 0 && (!this.fadesIntoPlane || progress < fadeEnd);
         if (!this.mesh.visible) return;
 
         const { cube, unfold, fade } = this.stageProgress(progress);
@@ -295,7 +249,7 @@ export class CubeUnfold {
         position.needsUpdate = true;
         normal.needsUpdate = true;
 
-        if (this.style === 'cube-fade') {
+        if (this.fadesIntoPlane) {
             this.material.opacity = 1 - fade;
             this.material.depthWrite = fade === 0;
         }

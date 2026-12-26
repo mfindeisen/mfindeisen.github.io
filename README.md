@@ -8,7 +8,8 @@ This is the portfolio site of Matthias Findeisen. It opens on a 3D Earth. Scroll
 
 - A 3D Earth built with Three.js, using NASA textures, clouds, an atmosphere and sun lighting.
 - The real night sky behind it: the ~9,100 stars of the Yale Bright Star Catalog at their true positions, brightnesses and colours, over ESO's photographic panorama of the Milky Way, aligned to the catalogue. The view faces the Galactic centre.
-- A scroll-driven transition from sphere to cube to unfolded net. The net lines up with the projection of the map that replaces it.
+- A scroll-driven transition that cuts the globe open, unfolds it and lines it up with the projection of the map that replaces it.
+- Eight ways to unwrap the globe, picked at random for every journey, most of them after historical or modern map projections: a cube, a Mercator scroll, globe maker's gores, an orange peel spiral, a Berghaus star, Fuller's Dymaxion map, a myriahedral net with 5,120 faces and a swarm of hexagons.
 - A MapLibre GL map (MapTiler tiles) with a flight to Erbil and a list of places, each with photo galleries and 360° panoramas.
 - A before/after slider that lays a Corona spy satellite photograph of Erbil from August 1968 over today's map.
 - Portfolio and showcase overlays covering experience, skills and selected projects, among them the open-source RTI toolset, HumanitySync and KurdîHub. Both overlays are available in English and German; the rest of the page is English.
@@ -40,6 +41,7 @@ pnpm test           # production build plus Playwright browser tests (needs Chro
 pnpm run build:sky     # regenerate public/static/textures/sky/ from the star catalogue and the Milky Way panorama
 pnpm run build:photos  # turn JPEGs in public/static/textures/photos/ into WebP plus thumbnails
 pnpm run build:corona  # cut the 1968 satellite frames into map tiles (needs Python with numpy and Pillow)
+pnpm run build:landmask  # regenerate the land/sea grid that keeps the cuts of the myriahedral net in the oceans
 ```
 
 ### MapTiler API key
@@ -57,22 +59,31 @@ Without a key, the globe and the overlays still work locally, but the map stays 
 ## How it works
 
 1. At the top of the page, the Earth rotates with day and night lighting.
-2. Scrolling down morphs the sphere into a cube and unfolds it into a flat net.
+2. Scrolling down unwraps the globe into a flat map, in a different way each time.
 3. The camera zooms into the net until it matches the start view of the map, and the map takes over.
 4. The map flies to Erbil.
 5. The portfolio opens and the list of places becomes available.
 
 The Showcase and Portfolio buttons skip the journey and open the overlays directly.
 
-The transition style can be chosen with the `morph` URL parameter:
+Every journey unwraps the globe in a random way. Scrolling back to the start picks another one, and all eight come up before one is repeated. The `morph` URL parameter pins a single style:
 
 | Value | Effect |
 | --- | --- |
-| `cube-zoom` (default) | Cube unfolds, then zooms into the map |
-| `cube-fade` | Cube unfolds, then crossfades into a flat plane |
-| `classic` | The original peel from sphere to plane |
+| `cube-zoom` | Cube unfolds, then zooms into the map |
+| `scroll` | The construction of the Mercator map: the globe is stretched onto a cylinder, which rolls out like a papyrus scroll |
+| `gores` | The twelve paper spindles of a globe maker straighten, then widen and lengthen into the Mercator map |
+| `peel` | One continuous strip, like an orange peeled in one go. It lands as a double spiral (Bartholdi and Henriques, 2012) |
+| `blossom` | A star projection after Berghaus (1879) with eight petals. Distances from the centre are true |
+| `dymaxion` | Buckminster Fuller's icosahedron and his net of 1954, with his own projection |
+| `myriad` | A myriahedral projection after van Wijk (2008). 5,120 faces keep their size, and most cuts run through the oceans |
+| `hexagons` | 2,562 tiles swarm out and land on the Mercator map in their true size, then grow until the gaps are closed |
+| `cube-fade` | Cube unfolds, then crossfades into a flat plane. Not part of the random selection |
+| `classic` | The original peel from sphere to plane. Not part of the random selection |
 
-Example: `https://mfindeisen.github.io/?morph=classic`
+Example: `https://mfindeisen.github.io/?morph=peel`. The help on the start screen (`H`) lists them too.
+
+The seven projections live in `earth/unfold/shapes/`. Each one places the vertices of the globe for a given stage: closed, flat net, and finally the exact Web Mercator map. `MapUnfold.ts` adds the camera, the timing and the fine seams. `tests/morph.spec.ts` checks that every style starts as the globe and ends on the map, and that the last frame matches MapLibre to within half a pixel.
 
 ## Project structure
 
@@ -80,7 +91,7 @@ Example: `https://mfindeisen.github.io/?morph=classic`
 mfindeisen.github.io/
 ├── vite.config.js             # Vite config (root is public/, publicDir is public/static/)
 ├── package.json
-├── scripts/                   # Build the sky, photo and 1968 satellite assets
+├── scripts/                   # Build the sky, photo, land mask and 1968 satellite assets
 ├── tests/                     # Playwright browser tests
 └── public/
     ├── index.html             # Entry point, overlays and meta tags
@@ -94,6 +105,7 @@ mfindeisen.github.io/
         ├── main.ts            # Bootstrap
         ├── core/App.ts        # Scroll and journey state
         ├── earth/             # Globe, morph geometry, cube unfold, lighting, starfield
+        ├── earth/unfold/      # The other ways to unfold the globe into the map
         ├── map/               # MapLibre integration and the 1968 comparison
         ├── places/            # Places list, pins, clusters and popups
         ├── ui/                # Overlays, tooltips, touch handling

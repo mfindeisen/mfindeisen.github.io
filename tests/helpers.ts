@@ -36,8 +36,9 @@ export async function mockMapTiler(page: Page, behaviour: MapTiler = 'ok') {
     return requests;
 }
 
-export async function openStart(page: Page) {
-    await page.goto('/');
+/** Without a fixed morph style the globe unwraps in a random way, and a failure could not be repeated */
+export async function openStart(page: Page, url = '/?morph=cube-zoom') {
+    await page.goto(url);
     await expect(page.locator('#loader')).toHaveCount(0, { timeout: 30_000 });
 }
 

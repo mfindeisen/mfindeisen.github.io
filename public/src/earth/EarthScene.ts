@@ -14,6 +14,8 @@ const CLOUD_ROTATION = 6;
 const SUN_ORBIT = 3.6;
 // Longest step a single frame may advance, so a background tab does not jump ahead
 const MAX_FRAME_SECONDS = 0.1;
+// The next net is built once the globe has been at rest this long, when a skipped frame goes unnoticed
+const PREPARE_AFTER_SECONDS = 1;
 
 const TIME_WARP_PEAK = 8;
 const TIME_WARP_RAMP_MS = 1600;
@@ -58,6 +60,7 @@ export class EarthScene {
     hasStartedMorphing: boolean;
     currentRotationY: number;
     lastUpdate = performance.now();
+    restSeconds = 0;
     cloudRotationY: number;
     sunAngle: number;
     timeScale: number;
@@ -169,8 +172,10 @@ export class EarthScene {
             this._morphTargetSunAngle = Math.round((this.sunAngle - 0.2) / (Math.PI * 2)) * (Math.PI * 2) + 0.2;
             
             this._morphRotationInitialized = true;
-        } else if (progress === 0) {
+        } else if (progress === 0 && this._morphRotationInitialized) {
             this._morphRotationInitialized = false;
+            // Back at the start, so the next journey unwraps the globe in another way
+            this.geometry.changeUnfold();
         }
 
         if (this._morphRotationInitialized) {
@@ -196,6 +201,8 @@ export class EarthScene {
             this.hasStartedMorphing = true;
         }
         
+        this.satellites.setPresence(1 - MathUtils.clamp((progress - 0.55) / 0.1, 0, 1));
+
         // Update lighting during morph
         this.lighting.updateTransformation(progress);
         
@@ -207,9 +214,9 @@ export class EarthScene {
      * Handle final zoom phase
      */
     handleFinalZoom(progress: number) {
-        const cubeUnfold = this.geometry.cubeUnfold;
-        if (cubeUnfold?.style === 'cube-zoom') {
-            this.camera.position.set(0, 0, cubeUnfold.cameraZ(progress, this.camera));
+        const unfold = this.geometry.unfold;
+        if (unfold?.zoomsIntoMap) {
+            this.camera.position.set(0, 0, unfold.cameraZ(progress, this.camera));
             return;
         }
 
@@ -446,6 +453,9 @@ export class EarthScene {
         this.satellites.update(orbitScale, seconds);
         this.shootingStars.update(seconds, ambient);
 
+        this.restSeconds = this.scrollProgress === 1 ? this.restSeconds + seconds : 0;
+        if (this.restSeconds >= PREPARE_AFTER_SECONDS) this.geometry.prepareNextUnfold();
+
         // Rotate only at rest; while scrolling the morph drives the rotation
         if (!this.hasStartedMorphing || this.scrollProgress === 1) {
             const step = THREE.MathUtils.degToRad(orbitScale * seconds);
@@ -487,6 +497,8 @@ export class EarthScene {
         // Reset lighting
         this.lighting.reset();
         
+        this.satellites.setPresence(1);
+
         // Reset camera
         this.camera.position.set(0, 0, 15);
     }

@@ -122,6 +122,14 @@ export class Satellites {
         });
     }
 
+    /** 0 hides the satellites, so they do not cross the view as dark shapes while the camera dives into the map */
+    setPresence(presence: number) {
+        this.items.forEach(({ group }) => {
+            group.visible = presence > 0;
+            if (group.visible) group.scale.setScalar(presence);
+        });
+    }
+
     destroy() {
         this.items.forEach(sat => {
             this.scene.remove(sat.group);
