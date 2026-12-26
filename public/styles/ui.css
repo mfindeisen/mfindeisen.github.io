@@ -19,23 +19,7 @@
             border: 1px solid var(--panel-border);
             border-radius: 999px;
             box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-            animation: fadeInOut 3s ease forwards;
-        }
-
-        .tooltip-success {
-            border-color: var(--success);
-        }
-
-        .tooltip-error {
-            border-color: var(--danger);
-        }
-
-        .tooltip-warning {
-            border-color: var(--warning);
-        }
-
-        .tooltip-info {
-            border-color: var(--accent);
+            animation: fadeInOut var(--tooltip-duration, 2s) ease forwards;
         }
 
         @keyframes fadeInOut {
@@ -53,28 +37,6 @@
             100% {
                 opacity: 0;
                 transform: translateX(-50%) translateY(-20px);
-            }
-        }
-
-        .tooltip[style*="transform: none"] {
-            animation: fadeInOutNoTransform 3s ease forwards;
-        }
-
-        @keyframes fadeInOutNoTransform {
-            0% {
-                opacity: 0;
-                transform: translateY(-20px);
-            }
-
-            20%,
-            80% {
-                opacity: 1;
-                transform: translateY(0);
-            }
-
-            100% {
-                opacity: 0;
-                transform: translateY(-20px);
             }
         }
 

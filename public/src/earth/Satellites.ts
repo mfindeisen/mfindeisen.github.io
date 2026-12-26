@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeMesh } from './dispose.js';
 
 type Satellite = {
     group: THREE.Group;
@@ -107,12 +108,14 @@ export class Satellites {
         };
     }
 
-    update(timeScale: number) {
+    update(timeScale: number, seconds: number) {
+        // Orbit speeds are given per frame at 60 Hz
+        const step = timeScale * seconds * 60;
         this.items.forEach(sat => {
-            sat.orbitAngle += sat.orbitSpeed * timeScale;
+            sat.orbitAngle += sat.orbitSpeed * step;
             const pos = this.orbitPosition(sat.orbitRadius, sat.orbitAngle, sat.inclination, sat.raan);
             const ahead = this.orbitPosition(sat.orbitRadius, sat.orbitAngle + 0.08, sat.inclination, sat.raan);
-            sat.spin += sat.spinSpeed * timeScale;
+            sat.spin += sat.spinSpeed * step;
             sat.group.position.set(pos.x, pos.y, pos.z);
             sat.group.lookAt(ahead.x, ahead.y, ahead.z);
             sat.group.rotateZ(sat.spin);
@@ -122,10 +125,7 @@ export class Satellites {
     destroy() {
         this.items.forEach(sat => {
             this.scene.remove(sat.group);
-            sat.group.traverse((child: any) => {
-                if (child.geometry) child.geometry.dispose();
-                if (child.material) child.material.dispose();
-            });
+            sat.group.traverse(disposeMesh);
         });
         this.items = [];
     }

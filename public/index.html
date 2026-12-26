@@ -115,7 +115,7 @@
 
     <button id="back-to-beginning-btn" class="btn btn-ghost hidden" aria-label="Back to beginning">↑ Back to Beginning</button>
 
-    <div id="map-container">
+    <div id="map-container" inert>
         <div id="maptiler-map"></div>
         <div id="corona-compare" class="corona-compare">
             <span class="corona-compare-labels">
@@ -391,19 +391,19 @@
 
     <div id="showcase-overlay" role="dialog" aria-modal="true" aria-labelledby="showcase-title" aria-hidden="true">
         <div class="portfolio-wrapper showcase-shell">
-            <nav class="showcase-toc" aria-label="Contents">
+            <nav data-i18n-aria="showcase.toc" class="showcase-toc" aria-label="Contents">
                 <a href="#showcase-overview" aria-current="true">RTI Toolset</a>
                 <a href="#showcase-modernrtiviewer">modernRtiViewer</a>
                 <a href="#showcase-rtidb">rtiDb</a>
                 <a href="#showcase-rtiprep">rtiprep</a>
                 <a href="#showcase-neural-rti">neural_rti</a>
-                <a href="#showcase-more">More Projects</a>
+                <a data-i18n="showcase.moreNav" href="#showcase-more">More Projects</a>
                 <a href="#showcase-humanitysync">HumanitySync</a>
                 <a href="#showcase-kurdihub">KurdîHub</a>
-                <a href="#showcase-portfolio">This Portfolio</a>
+                <a data-i18n="showcase.selfNav" href="#showcase-portfolio">This Portfolio</a>
             </nav>
             <div class="portfolio-content">
-                <button class="close-portfolio icon-btn" id="close-showcase" aria-label="Close showcase">
+                <button data-i18n-aria="showcase.close" class="close-portfolio icon-btn" id="close-showcase" aria-label="Close showcase">
                     <svg class="h-icon" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                         stroke-width="1.5" stroke="currentColor" aria-hidden="true">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M6 18 18 6M6 6l12 12" />
@@ -426,12 +426,16 @@
                                 <span>GitHub</span>
                             </a>
                         </div>
+                        <div class="lang-switcher" role="group" data-i18n-aria="showcase.lang" aria-label="Language">
+                            <button type="button" class="lang-option" data-locale-option="en" aria-pressed="true">EN</button>
+                            <button type="button" class="lang-option" data-locale-option="de" aria-pressed="false">DE</button>
+                        </div>
                     </div>
                 </header>
 
                 <section class="portfolio-section" id="showcase-overview">
-                    <h2 class="section-title"><span>Reflectance Transformation Imaging (RTI) Toolset</span></h2>
-                    <p>
+                    <h2 class="section-title"><span data-i18n="showcase.overviewTitle">Reflectance Transformation Imaging (RTI) Toolset</span></h2>
+                    <p data-i18n="showcase.overviewText">
                         An open-source toolset for Reflectance Transformation Imaging, a technique used in cultural
                         heritage to capture and reveal fine surface detail. It covers the full pipeline, from
                         preparing raw captures to rendering them interactively in the browser. The four tools below
@@ -443,7 +447,7 @@
                     <h2 class="section-title">modernRtiViewer</h2>
                     <article class="project-card">
                         <figure class="project-media">
-                            <video autoplay muted loop playsinline preload="none"
+                            <video data-i18n-aria="showcase.viewerVideo" muted loop playsinline preload="none"
                                 poster="showcase/rti-viewer-orbit-poster.jpg"
                                 aria-label="Orbiting light source revealing surface detail in modernRtiViewer">
                                 <source src="showcase/rti-viewer-orbit.webm" type="video/webm">
@@ -452,8 +456,8 @@
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">modernRtiViewer</h3>
-                            <p class="experience-company">WebGL Viewer &middot; Vue &middot; Three.js</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.viewerSub" class="experience-company">WebGL Viewer &middot; Vue &middot; Three.js</p>
+                            <p data-i18n="showcase.viewerText" class="experience-description">
                                 A modern, WebGL-based viewer for RTI data. Renders image-pyramid folders, tiled
                                 pyramidal TIFFs (Cloud Optimized GeoTIFF / COG) and Neural RTI decoders directly in
                                 the browser, with pan/zoom, interactive lighting and annotations.
@@ -478,13 +482,13 @@
                     <h2 class="section-title">rtiDb</h2>
                     <article class="project-card">
                         <figure class="project-media">
-                            <img src="showcase/rtidb-gallery.webp" alt="rtiDb gallery listing RTI records"
+                            <img data-i18n-alt="showcase.dbImage" src="showcase/rtidb-gallery.webp" alt="rtiDb gallery listing RTI records"
                                 loading="lazy" width="1280" height="607">
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">rtiDb</h3>
-                            <p class="experience-company">Database &amp; Web Interface</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.dbSub" class="experience-company">Database &amp; Web Interface</p>
+                            <p data-i18n="showcase.dbText" class="experience-description">
                                 A database management system and web interface for cataloguing, uploading and
                                 managing RTI records and assets, with an embedded modernRtiViewer, role-based access
                                 and scholarly annotations.
@@ -513,8 +517,8 @@
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">rtiprep</h3>
-                            <p class="experience-company">Command-line Utility &middot; Go</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.prepSub" class="experience-company">Command-line Utility &middot; Go</p>
+                            <p data-i18n="showcase.prepText" class="experience-description">
                                 A fast command-line utility for converting PTM, HSH and standard images into
                                 hierarchical image-pyramid folders or tiled pyramidal TIFFs (COG) for web
                                 visualisation.
@@ -542,8 +546,8 @@
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">neural_rti</h3>
-                            <p class="experience-company">Experimental ML Pipeline &middot; PyTorch</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.neuralSub" class="experience-company">Experimental ML Pipeline &middot; PyTorch</p>
+                            <p data-i18n="showcase.neuralText" class="experience-description">
                                 An experimental PyTorch pipeline to train and evaluate Neural RTI models, compressing
                                 spatial reflectance data into 4-channel latent maps and lightweight MLP decoders.
                             </p>
@@ -561,8 +565,8 @@
                 </section>
 
                 <section class="portfolio-section" id="showcase-more">
-                    <h2 class="section-title"><span>More Projects</span></h2>
-                    <p>
+                    <h2 class="section-title"><span data-i18n="showcase.moreTitle">More Projects</span></h2>
+                    <p data-i18n="showcase.moreText">
                         Independent projects outside the RTI toolset: offline-first field data collection, a
                         cross-platform map app, and the site you are looking at.
                     </p>
@@ -579,9 +583,9 @@
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">HumanitySync</h3>
-                            <p class="experience-company">Offline-First Field Data Platform &middot; Vue 3 &middot; Node.js
+                            <p data-i18n="showcase.hsSub" class="experience-company">Offline-First Field Data Platform &middot; Vue 3 &middot; Node.js
                                 &middot; CouchDB</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.hsText" class="experience-description">
                                 An open-source, offline-first low-code data collection platform designed for
                                 humanitarian field operations in infrastructure-challenged environments. Features
                                 bidirectional CouchDB/PouchDB synchronization, conflict resolution, client-side
@@ -613,9 +617,9 @@
                         </figure>
                         <div class="project-body">
                             <h3 class="experience-title">KurdîHub</h3>
-                            <p class="experience-company">Cross-Platform Geospatial &amp; Events App &middot; Kotlin Multiplatform
+                            <p data-i18n="showcase.khSub" class="experience-company">Cross-Platform Geospatial &amp; Events App &middot; Kotlin Multiplatform
                                 &middot; OpenStreetMap</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.khText" class="experience-description">
                                 A Kotlin Multiplatform app for discovering and mapping Kurdish cultural events across
                                 Android, iOS and Desktop. Features interactive OpenStreetMap cartography with dark map
                                 styles, GPS/location filtering, Material 3 UI, and a Ktor backend with SQLite and an
@@ -636,16 +640,16 @@
                 </section>
 
                 <section class="portfolio-section" id="showcase-portfolio">
-                    <h2 class="section-title">This Portfolio</h2>
+                    <h2 data-i18n="showcase.selfTitle" class="section-title">This Portfolio</h2>
                     <article class="project-card">
                         <figure class="project-media">
-                            <img src="showcase/portfolio-start.webp" alt="Start screen of the portfolio with the rotating 3D Earth"
+                            <img data-i18n-alt="showcase.selfImage" src="showcase/portfolio-start.webp" alt="Start screen of the portfolio with the rotating 3D Earth"
                                 loading="lazy" width="1280" height="720">
                         </figure>
                         <div class="project-body">
-                            <h3 class="experience-title">Interactive Earth Portfolio</h3>
+                            <h3 data-i18n="showcase.selfHeading" class="experience-title">Interactive Earth Portfolio</h3>
                             <p class="experience-company">Three.js &middot; MapLibre GL &middot; TypeScript</p>
-                            <p class="experience-description">
+                            <p data-i18n="showcase.selfText" class="experience-description">
                                 The site you are looking at: a scroll-driven morph from a 3D globe into a flat plane,
                                 handed off seamlessly to a vector map that flies to Erbil, with places, photo
                                 galleries and 360° panoramas.

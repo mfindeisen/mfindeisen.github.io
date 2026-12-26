@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { disposeMesh } from './dispose.js';
 
 /**
  * EVA astronaut on a flyby past Earth.
@@ -226,18 +227,23 @@ export class Astronaut {
         }
     }
 
-    update(timeScale: number) {
+    /**
+     * @param ambient whether the astronaut may appear without being summoned
+     */
+    update(timeScale: number, seconds: number, ambient: boolean) {
         if (this.exiled && !this.visible) return;
 
         const currentTime = Date.now();
-        if (!this.exiled && !this.visible && currentTime > this.nextAppearanceTime) {
+        if (ambient && !this.exiled && !this.visible && currentTime > this.nextAppearanceTime) {
             this.startJourney();
         }
 
         if (!(this.journeyStarted && this.visible) || !this.startPos || !this.endPos) return;
 
         this.updateJetpackThrust(currentTime);
-        this.updateLegs(currentTime);
+        // Speeds are given per frame at 60 Hz
+        const frames = seconds * 60;
+        this.updateLegs(currentTime, frames);
 
         let currentSpeed: number;
         if (this.flight === 'departing') {
@@ -248,7 +254,7 @@ export class Astronaut {
             currentSpeed *= this.jetpackThrusting ? 2.5 : 0.5;
         }
 
-        this.journeyProgress += currentSpeed;
+        this.journeyProgress += currentSpeed * frames;
         const t = this.journeyProgress;
         this.group.position.set(
             this.startPos.x + (this.endPos.x - this.startPos.x) * t,
@@ -483,7 +489,7 @@ export class Astronaut {
         });
     }
 
-    updateLegs(currentTime: number) {
+    updateLegs(currentTime: number, frames: number) {
         if (!this.visible) return;
 
         if (currentTime - this.lastLegMovement > this.legMovementInterval) {
@@ -492,7 +498,7 @@ export class Astronaut {
             this.legMovementInterval = 3000 + Math.random() * 4000;
         }
 
-        this.legMovementTime += this.legMovementSpeed;
+        this.legMovementTime += this.legMovementSpeed * frames;
         const decay = Math.max(0, 1 - this.legMovementTime * 0.2);
         const left = Math.sin(this.legMovementTime);
         const right = Math.sin(this.legMovementTime + Math.PI);
@@ -512,9 +518,6 @@ export class Astronaut {
         });
         this.jetpackLights = [];
         this.scene.remove(this.group);
-        this.group.traverse((child: any) => {
-            if (child.geometry) child.geometry.dispose();
-            if (child.material) child.material.dispose();
-        });
+        this.group.traverse(disposeMesh);
     }
 }

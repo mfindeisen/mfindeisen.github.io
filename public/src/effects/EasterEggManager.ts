@@ -1,4 +1,5 @@
-import { getIcon } from '../utils/Icons.js';
+import type { App } from '../core/App.js';
+import { getIcon, type IconName } from '../utils/Icons.js';
 import { getMorphStyle, type MorphStyle } from '../earth/CubeUnfold.js';
 import { t } from '../i18n/i18n.js';
 
@@ -92,17 +93,14 @@ function isCoarsePointer(): boolean {
 }
 
 export class EasterEggManager {
-    app: any;
     colorModeIndex: number;
-    colorModes: any[];
+    colorModes: { name: string; filters: ColorOp[] }[];
     astronautBoostTimer: ReturnType<typeof setTimeout> | undefined;
     helpAutoCloseTimer: ReturnType<typeof setTimeout> | undefined;
     closeHelp: (() => void) | null;
     suppressClickUntil: number;
 
-    constructor(app: any) {
-        this.app = app;
-
+    constructor(private app: App) {
         // Initialize easter egg state
         this.colorModeIndex = 0;
         this.colorModes = [
@@ -118,13 +116,10 @@ export class EasterEggManager {
     }
 
     setup() {
-        this.app.renderer.domElement.style.filter = '';
-
         // Keyboard shortcuts for fun features
         document.addEventListener('keydown', (e) => {
-            // Only trigger if not typing in an input
-            const target = e.target as HTMLElement;
-            if (target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA')) return;
+            // Browser shortcuts such as Ctrl+C or Cmd+F are not meant for the easter eggs
+            if (e.ctrlKey || e.metaKey || e.altKey || !this.isGlobeActive()) return;
 
             if (e.code === 'KeyH') {
                 this.showShortcutsHelp();
@@ -147,6 +142,12 @@ export class EasterEggManager {
         });
 
         this.setupLongPress();
+    }
+
+    /** The effects belong to the start screen and must not fire over an open overlay or the map */
+    private isGlobeActive() {
+        const { phase, overlay } = this.app.uiManager;
+        return phase === 'globe' && overlay === 'none';
     }
 
     setupLongPress() {
@@ -172,12 +173,7 @@ export class EasterEggManager {
             if (e.pointerType !== 'touch' && e.pointerType !== 'pen') return false;
             if (e.isPrimary === false) return false;
             if (ignorable(e.target)) return false;
-            const ui = this.app.uiManager;
-            if (!ui || ui.overlay !== 'none' || ui.phase !== 'globe') return false;
-            if (document.querySelector('.photo-modal-overlay, .photo-gallery-modal-overlay, .photosphere-modal-overlay')) {
-                return false;
-            }
-            return true;
+            return this.isGlobeActive();
         };
 
         document.addEventListener('pointerdown', (e) => {
@@ -219,10 +215,7 @@ export class EasterEggManager {
                 return;
             }
             if (!(e.target instanceof Element) || e.target.closest('a')) return;
-            const ui = this.app.uiManager;
-            if (ui?.phase === 'globe' && ui.overlay === 'none') {
-                e.preventDefault();
-            }
+            if (this.isGlobeActive()) e.preventDefault();
         });
     }
 
@@ -230,7 +223,7 @@ export class EasterEggManager {
         this.suppressClickUntil = Math.max(this.suppressClickUntil, Date.now() + ms);
     }
 
-    onCanvasClick(e) {
+    onCanvasClick(e: MouseEvent) {
         if (this.closeHelp || Date.now() < this.suppressClickUntil) return;
 
         // Get click position in normalized coordinates
@@ -258,7 +251,7 @@ export class EasterEggManager {
         ];
     }
 
-    createClickRipple(x, y) {
+    createClickRipple(x: number, y: number) {
         // Create a visual ripple effect at the click location
         const ripple = document.createElement('div');
         ripple.style.position = 'fixed';
@@ -273,27 +266,20 @@ export class EasterEggManager {
         ripple.style.zIndex = '1000';
         ripple.style.animation = 'rippleEffect 1s ease-out forwards';
 
-        // Add CSS animation if not already added
-        if (!document.querySelector('#ripple-styles')) {
-
-        }
-
         document.body.appendChild(ripple);
         setTimeout(() => ripple.remove(), 1000);
     }
 
     get astronaut() {
-        return this.app.earthScene?.astronaut;
+        return this.app.earthScene.astronaut;
     }
 
     get shootingStars() {
-        return this.app.earthScene?.shootingStars;
+        return this.app.earthScene.shootingStars;
     }
 
     boostAstronaut() {
         const astronaut = this.astronaut;
-        if (!astronaut) return;
-
         astronaut.summon();
         astronaut.boost = 3;
         clearTimeout(this.astronautBoostTimer);
@@ -305,8 +291,6 @@ export class EasterEggManager {
 
     triggerShootingStarShower() {
         const stars = this.shootingStars;
-        if (!stars) return;
-
         for (let i = 0; i < 8; i++) {
             setTimeout(() => stars.spawn(), i * 200);
         }
@@ -314,10 +298,7 @@ export class EasterEggManager {
     }
 
     triggerTimeWarp(intentional = false) {
-        const scene = this.app.earthScene;
-        if (!scene?.noteTimeWarp) return;
-
-        const result = scene.noteTimeWarp(intentional);
+        const result = this.app.earthScene.noteTimeWarp(intentional);
         if (result === 'death') {
             this.app.showTooltip(`${getIcon('Zap')} ${t('eggs.oceansGone')}`, 3200);
             return;
@@ -328,7 +309,7 @@ export class EasterEggManager {
         }
         if (result !== 'warp') return;
 
-        this.astronaut?.summon();
+        this.astronaut.summon();
         this.app.showTooltip(`${getIcon('Zap')} ${t('eggs.timeWarp')}`, 2000);
     }
 
@@ -337,8 +318,7 @@ export class EasterEggManager {
         const mode = this.colorModes[this.colorModeIndex];
         const grade = composeColorGrade(mode.filters);
 
-        this.app.renderer.domElement.style.filter = '';
-        this.app.earthScene?.geometry?.setColorGrade(grade.m, grade.o);
+        this.app.earthScene.geometry.setColorGrade(grade.m, grade.o);
         this.app.showTooltip(`${getIcon('Palette')} ${t('eggs.colorMode', { mode: mode.name })}`, 2000);
     }
 
@@ -354,7 +334,7 @@ export class EasterEggManager {
         this.app.showTooltip(`${getIcon('Fire')} ${t('eggs.fireworks')}`, 3000);
     }
 
-    createFirework(x, y) {
+    createFirework(x: number, y: number) {
         const colors = ['#ff0000', '#00ff00', '#0000ff', '#ffff00', '#ff00ff', '#00ffff'];
 
         for (let i = 0; i < 12; i++) {
@@ -442,7 +422,7 @@ export class EasterEggManager {
         helpDiv.style.maxHeight = 'calc(100dvh - 32px)';
         helpDiv.style.overflowY = 'auto';
 
-        const shortcuts: { key: string; label: string; icon: string; run: () => void }[] = [
+        const shortcuts: { key: string; label: string; icon: IconName; run: () => void }[] = [
             { key: 'A', label: t('eggs.helpAstronaut'), icon: 'Rocket', run: () => this.boostAstronaut() },
             { key: 'S', label: t('eggs.helpStars'), icon: 'Star', run: () => this.triggerShootingStarShower() },
             { key: 'T', label: t('eggs.helpTime'), icon: 'Zap', run: () => this.triggerTimeWarp(true) },
@@ -501,7 +481,7 @@ export class EasterEggManager {
             this.closeHelp?.();
         };
 
-        const keyHandler = (e) => {
+        const keyHandler = (e: KeyboardEvent) => {
             if (e.key === 'Escape') {
                 this.closeHelp?.();
             }

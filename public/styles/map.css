@@ -95,6 +95,9 @@
         .more-photos-indicator {
             position: relative;
             aspect-ratio: 1;
+            min-width: 0;
+            min-height: 0;
+            padding: 0;
             overflow: hidden;
             cursor: pointer;
             border: 1px solid var(--panel-border);
@@ -126,7 +129,8 @@
             transition: opacity var(--transition-fast);
         }
 
-        .photo-preview:hover .preview-overlay {
+        .photo-preview:hover .preview-overlay,
+        .photo-preview:focus-visible .preview-overlay {
             opacity: 1;
         }
 
@@ -230,11 +234,6 @@
             color: var(--accent);
         }
 
-        .toggle-icon,
-        .hamburger-icon {
-            line-height: 0;
-        }
-
         .places-list {
             flex: 1 1 auto;
             min-height: 0;
@@ -249,18 +248,29 @@
             display: flex;
             align-items: center;
             gap: 12px;
+            width: 100%;
             padding: 12px 10px 12px 14px;
+            font: inherit;
+            color: inherit;
+            text-align: left;
+            background: none;
+            border: 0;
             border-radius: 14px;
             cursor: pointer;
             transition: background var(--transition-fast);
         }
 
-        .place-item + .place-item {
+        .places-list li + li {
             margin-top: 2px;
         }
 
         .place-item:hover {
             background: var(--surface-2);
+        }
+
+        /* The list clips anything outside the items */
+        .place-item:focus-visible {
+            outline-offset: -2px;
         }
 
         .place-item:active {
@@ -273,6 +283,7 @@
         }
 
         .place-name {
+            display: block;
             margin-bottom: 3px;
             color: var(--text-strong);
             font-size: 14px;
@@ -281,6 +292,7 @@
         }
 
         .place-date {
+            display: block;
             margin-bottom: 4px;
             color: var(--text-muted);
             font-size: 12px;
@@ -307,7 +319,8 @@
             transition: color var(--transition-fast), background var(--transition-fast), border-color var(--transition-fast);
         }
 
-        .place-item:hover .place-fly-button {
+        .place-item:hover .place-fly-button,
+        .place-item:focus-visible .place-fly-button {
             color: var(--accent);
             background: var(--accent-soft);
             border-color: rgba(90, 169, 255, 0.3);
@@ -342,6 +355,7 @@
             min-height: 60px;
             padding: 16px 12px 8px 20px;
             cursor: grab;
+            touch-action: none;
         }
 
         .places-list-container.mobile .places-list-header:active {
@@ -379,21 +393,6 @@
         .places-list-container.mobile .place-date,
         .places-list-container.mobile .place-type {
             font-size: 13px;
-        }
-
-        .places-list-backdrop {
-            position: fixed;
-            inset: 0;
-            z-index: 1000;
-            background: var(--scrim);
-            opacity: 0;
-            pointer-events: none;
-            transition: opacity var(--transition-base);
-        }
-
-        .places-list-backdrop.visible {
-            opacity: 1;
-            pointer-events: auto;
         }
 
         /* Narrow desktop windows without touch keep the floating panel */

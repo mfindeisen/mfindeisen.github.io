@@ -54,4 +54,9 @@
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
     }
+
+    /* Its animation ends invisible, so without one the message simply stays until it is removed */
+    .tooltip {
+        animation: none !important;
+    }
 }

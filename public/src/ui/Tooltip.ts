@@ -1,130 +1,24 @@
 /**
- * Tooltip - Handles temporary tooltip messages and notifications
+ * Tooltip - Short messages at the top of the page
  */
 export class Tooltip {
-    activeTooltips: Set<HTMLDivElement>;
-
-    constructor() {
-        this.activeTooltips = new Set();
-    }
+    private current: HTMLElement | undefined;
 
     /**
-     * Show a tooltip message
+     * @param message HTML, so messages can contain an icon
      */
-    show(message, duration = 2000, position = 'center') {
+    show(message: string, duration = 2000) {
+        // All messages share one spot, so a new one replaces the last
+        this.current?.remove();
+
         const tooltip = document.createElement('div');
         tooltip.className = 'tooltip';
+        tooltip.setAttribute('role', 'status');
+        tooltip.style.setProperty('--tooltip-duration', `${duration}ms`);
         tooltip.innerHTML = message;
-        
-        // Position the tooltip
-        this.setTooltipPosition(tooltip, position);
-        
         document.body.appendChild(tooltip);
-        this.activeTooltips.add(tooltip);
-        
-        // Auto-remove after duration
-        setTimeout(() => {
-            this.remove(tooltip);
-        }, duration);
-        
-        return tooltip;
-    }
+        this.current = tooltip;
 
-    /**
-     * Set tooltip position
-     */
-    setTooltipPosition(tooltip, position) {
-        const positions = {
-            'center': {
-                top: '50px',
-                left: '50%',
-                transform: 'translateX(-50%)'
-            },
-            'top-left': {
-                top: '20px',
-                left: '20px',
-                transform: 'none'
-            },
-            'top-right': {
-                top: '20px',
-                right: '20px',
-                left: 'auto',
-                transform: 'none'
-            },
-            'bottom-center': {
-                bottom: '20px',
-                left: '50%',
-                top: 'auto',
-                transform: 'translateX(-50%)'
-            }
-        };
-        
-        const pos = positions[position] || positions['center'];
-        Object.assign(tooltip.style, pos);
-    }
-
-    /**
-     * Remove a specific tooltip
-     */
-    remove(tooltip) {
-        if (tooltip && tooltip.parentNode) {
-            tooltip.remove();
-            this.activeTooltips.delete(tooltip);
-        }
-    }
-
-    /**
-     * Remove all active tooltips
-     */
-    removeAll() {
-        this.activeTooltips.forEach(tooltip => {
-            if (tooltip && tooltip.parentNode) {
-                tooltip.remove();
-            }
-        });
-        this.activeTooltips.clear();
-    }
-
-    /**
-     * Show success message
-     */
-    success(message, duration = 2000) {
-        const tooltip = this.show(message, duration);
-        tooltip.classList.add('tooltip-success');
-        return tooltip;
-    }
-
-    /**
-     * Show error message
-     */
-    error(message, duration = 3000) {
-        const tooltip = this.show(message, duration);
-        tooltip.classList.add('tooltip-error');
-        return tooltip;
-    }
-
-    /**
-     * Show warning message
-     */
-    warning(message, duration = 2500) {
-        const tooltip = this.show(message, duration);
-        tooltip.classList.add('tooltip-warning');
-        return tooltip;
-    }
-
-    /**
-     * Show info message
-     */
-    info(message, duration = 2000) {
-        const tooltip = this.show(message, duration);
-        tooltip.classList.add('tooltip-info');
-        return tooltip;
-    }
-
-    /**
-     * Initialize tooltip system
-     */
-    static init() {
-        // Styles are now handled externally in public/style.css
+        setTimeout(() => tooltip.remove(), duration);
     }
 }

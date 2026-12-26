@@ -15,16 +15,16 @@ export interface Photo {
     panoData?: PanoData;
 }
 
+export type PlaceType = 'historic_site' | 'vacation' | 'work' | 'nature';
+
 export interface Place {
     id: string;
     name: string;
     coordinates: [number, number];
     description: string;
     visitDate: string;
-    type: string;
-    importance: string;
+    type: PlaceType;
     photos: Photo[];
-    stories: string[];
 }
 
 export const places: Place[] = [
@@ -35,7 +35,6 @@ export const places: Place[] = [
         description: 'One of the oldest continuously inhabited places in the world, dating back over 6,000 years.',
         visitDate: 'October 2022 - November 2024',
         type: 'historic_site',
-        importance: 'high',
         photos: [
             { src: 'textures/photos/erbil_citadel_1.webp', isPhotosphere: false, caption: '' },
             { src: 'textures/photos/erbil_citadel_2.webp', isPhotosphere: false, caption: '' },
@@ -49,7 +48,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'erbil-arab_quater',
@@ -58,7 +56,6 @@ export const places: Place[] = [
         description: '',
         visitDate: 'October 2023',
         type: 'historic_site',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/erbil_arab_quarter_360_1.webp',
@@ -85,7 +82,6 @@ export const places: Place[] = [
             { src: 'textures/photos/erbil_arab_quarter_15.webp', isPhotosphere: false, caption: '' },
             { src: 'textures/photos/erbil_arab_quarter_16.webp', isPhotosphere: false, caption: '' },
         ],
-        stories: ['test story'],
     },
     {
         id: 'erbil-jalil-khayat-mosque',
@@ -94,12 +90,10 @@ export const places: Place[] = [
         description: 'A beautiful mosque in Erbil, Iraq.',
         visitDate: 'October 2022 - November 2024',
         type: 'historic_site',
-        importance: 'high',
         photos: [
             { src: 'textures/photos/erbil_mosque_1.webp', isPhotosphere: false, caption: '' },
             { src: 'textures/photos/erbil_mosque_2.webp', isPhotosphere: false, caption: '' },
         ],
-        stories: [],
     },
     {
         id: 'shindokha',
@@ -108,7 +102,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "August 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/shindokha_img_20180813_061945.webp',
@@ -116,7 +109,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'sham-brikla',
@@ -125,7 +117,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "August 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/sham_brikla_img_20180816_085101.webp',
@@ -133,7 +124,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'mam-shvan',
@@ -142,7 +132,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "August 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/mam_shvan_img_20180816_090143.webp',
@@ -155,7 +144,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'semel-1',
@@ -164,7 +152,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "August 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/semel_area_img_20180826_080250.webp',
@@ -185,7 +172,6 @@ export const places: Place[] = [
                 },
             },
         ],
-        stories: [],
     },
     {
         id: 'zinan',
@@ -194,7 +180,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "August 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/zinan_img_20180829_073258.webp',
@@ -212,7 +197,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'badliya',
@@ -221,7 +205,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/badliya_img_20180901_053118.webp',
@@ -229,7 +212,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'kelek-hamo',
@@ -238,7 +220,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kelek_hamo_img_20180901_124401.webp',
@@ -246,7 +227,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'jubaniye',
@@ -255,7 +235,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/jubaniye_img_20180904_061310.webp',
@@ -273,7 +252,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'jubaniye-2',
@@ -282,7 +260,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/jubaniye_2_img_20180908_064145.webp',
@@ -295,7 +272,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'batel-1',
@@ -304,7 +280,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/batel_area_img_20180909_061928.webp',
@@ -332,7 +307,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'khanke',
@@ -341,7 +315,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/khanke_img_20180915_121103.webp',
@@ -349,7 +322,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'avzrek',
@@ -358,7 +330,6 @@ export const places: Place[] = [
         description: "Near Avzrek, in Duhok Governorate.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/avzrek_img_20180917_055944.webp',
@@ -371,7 +342,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'avzrek-miri',
@@ -380,7 +350,6 @@ export const places: Place[] = [
         description: "Open steppe near Semel, in Duhok Governorate.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/avzrek_miri_360.webp',
@@ -411,7 +380,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'batel-2',
@@ -420,7 +388,6 @@ export const places: Place[] = [
         description: "Duhok Governorate, Kurdistan Region of Iraq.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/batel_area_2_img_20180922_103104.webp',
@@ -428,7 +395,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'khirbet-qinyat-khazir',
@@ -437,7 +403,6 @@ export const places: Place[] = [
         description: "A wooded wadi near Semel, in Duhok Governorate.",
         visitDate: "September 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/khirbet_qinyat_khazir_360.webp',
@@ -463,7 +428,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'asiye',
@@ -472,7 +436,6 @@ export const places: Place[] = [
         description: "Asiye, north of Batel in Duhok Governorate.",
         visitDate: "October 2018",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/asiye_img_20181004_072044.webp',
@@ -485,7 +448,6 @@ export const places: Place[] = [
                 caption: "",
             },
         ],
-        stories: [],
     },
     {
         id: 'mergi',
@@ -494,7 +456,6 @@ export const places: Place[] = [
         description: "Mergi, Bashiqa Subdistrict, Mosul District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/mergi_pxl_20221016_132006683.webp',
@@ -507,7 +468,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'mergi-2',
@@ -516,7 +476,6 @@ export const places: Place[] = [
         description: "Mergi, Bashiqa Subdistrict, Mosul District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/mergi_2_pxl_20221016_134343513.webp',
@@ -524,7 +483,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'lalish',
@@ -533,7 +491,6 @@ export const places: Place[] = [
         description: "Lalish, Atrush Subdistrict, Al-Shikhan District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/lalish_pxl_20221017_092548117.webp',
@@ -546,7 +503,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'lalish-2',
@@ -555,7 +511,6 @@ export const places: Place[] = [
         description: "Lalish, Atrush Subdistrict, Al-Shikhan District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/lalish_2_pxl_20221017_093131384.webp',
@@ -563,7 +518,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'birumarah',
@@ -572,7 +526,6 @@ export const places: Place[] = [
         description: "Birumarah, Zawita Subdistrict, Duhok District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/birumarah_pxl_20221017_123933298.webp',
@@ -580,7 +533,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'shakhke-quarter',
@@ -589,7 +541,6 @@ export const places: Place[] = [
         description: "Shakhke Quarter, Duhok, Duhok Central Subdistrict.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/shakhke_quarter_pxl_20221017_141037022.webp',
@@ -597,7 +548,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'kalaka',
@@ -606,7 +556,6 @@ export const places: Place[] = [
         description: "kalaka, Diraluk Subdistrict, Amadiya District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kalaka_pxl_20221018_130147256.webp',
@@ -614,7 +563,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'deraluk',
@@ -623,7 +571,6 @@ export const places: Place[] = [
         description: "Devera Niheliya, deraluk, Diraluk Subdistrict.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/deraluk_pxl_20221018_131550584.webp',
@@ -631,7 +578,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'deraluk-2',
@@ -640,7 +586,6 @@ export const places: Place[] = [
         description: "Devera Niheliya, deraluk, Diraluk Subdistrict.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/deraluk_2_pxl_20221018_140118114.webp',
@@ -648,7 +593,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'bozan',
@@ -657,7 +601,6 @@ export const places: Place[] = [
         description: "Bozan, Alqosh Subdistrict, Tel Kaif District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/bozan_pxl_20221019_111619716.webp',
@@ -680,7 +623,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'bozan-2',
@@ -689,7 +631,6 @@ export const places: Place[] = [
         description: "Bozan, Alqosh Subdistrict, Tel Kaif District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/bozan_2_pxl_20221019_121102427.webp',
@@ -702,7 +643,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'bozan-3',
@@ -711,7 +651,6 @@ export const places: Place[] = [
         description: "Bozan, Alqosh Subdistrict, Tel Kaif District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/bozan_3_pxl_20221019_130153310.webp',
@@ -719,7 +658,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'afarmah',
@@ -728,7 +666,6 @@ export const places: Place[] = [
         description: "Afarmah, Zakho Central Subdistrict, Zakho District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/afarmah_pxl_20221020_131242906.webp',
@@ -736,7 +673,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sarmaya',
@@ -745,7 +681,6 @@ export const places: Place[] = [
         description: "\u0633\u0627\u0631\u0645\u0627\u06cc \u062e\u0648\u0627\u0631\u0648\u0648, Akre Central Subdistrict, Akre District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/place_202210_15_pxl_20221021_102217355.webp',
@@ -753,7 +688,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sarmaya-lower',
@@ -762,7 +696,6 @@ export const places: Place[] = [
         description: "\u0633\u0627\u0631\u0645\u0627\u06cc \u062e\u0648\u0627\u0631\u0648\u0648, Akre Central Subdistrict, Akre District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/place_202210_16_pxl_20221021_102528985.webp',
@@ -770,7 +703,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sarmaya-ridge',
@@ -779,7 +711,6 @@ export const places: Place[] = [
         description: "\u0633\u0627\u0631\u0645\u0627\u06cc \u062e\u0648\u0627\u0631\u0648\u0648, Akre Central Subdistrict, Akre District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/place_202210_17_pxl_20221021_110437471.webp',
@@ -787,7 +718,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sarmaya-upper',
@@ -796,7 +726,6 @@ export const places: Place[] = [
         description: "\u0633\u0627\u0631\u0645\u0627\u06cc \u062e\u0648\u0627\u0631\u0648\u0648, Akre Central Subdistrict, Akre District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/place_202210_18_pxl_20221021_111048669.webp',
@@ -814,7 +743,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'kawlokan-east',
@@ -823,7 +751,6 @@ export const places: Place[] = [
         description: "Kawlukan, Rawanduz Central Subdistrict, Rawanduz District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kawlukan_pxl_20221022_123801490.webp',
@@ -831,7 +758,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sabirawa',
@@ -840,7 +766,6 @@ export const places: Place[] = [
         description: "Sabirawa, Shaqlawa Central Subdistrict, Shaqlawa District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/sabirawa_pxl_20221023_100845320.webp',
@@ -848,7 +773,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sabirawa-2',
@@ -857,7 +781,6 @@ export const places: Place[] = [
         description: "Sabirawa, Shaqlawa Central Subdistrict, Shaqlawa District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/sabirawa_2_pxl_20221023_102032513.webp',
@@ -865,7 +788,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'zerandol',
@@ -874,7 +796,6 @@ export const places: Place[] = [
         description: "Zerandol, Dokan Central Subdistrict, Dokan District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/zerandol_pxl_20221023_133733961.webp',
@@ -882,7 +803,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'kani-askan',
@@ -891,7 +811,6 @@ export const places: Place[] = [
         description: "\u06a9\u0627\u0646\u06cc \u0626\u0627\u0633\u06a9\u0627\u0646, Sulaymaniyah, Bakrajo subdistrict.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/place_202210_23_pxl_20221024_084920407.webp',
@@ -899,7 +818,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sartka',
@@ -908,7 +826,6 @@ export const places: Place[] = [
         description: "Sartka, Dokan Central Subdistrict, Dokan District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/sartka_pxl_20221025_093120676.webp',
@@ -916,7 +833,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'sartka-2',
@@ -925,7 +841,6 @@ export const places: Place[] = [
         description: "Sartka, Dokan Central Subdistrict, Dokan District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/sartka_2_pxl_20221025_093913763.webp',
@@ -948,7 +863,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'kafroshi',
@@ -957,7 +871,6 @@ export const places: Place[] = [
         description: "Kafroshi, Koy Sinjaq Central Subdistrict, Koy Sinjaq District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kafroshi_pxl_20221025_120331184.webp',
@@ -965,7 +878,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'fidralli',
@@ -974,7 +886,6 @@ export const places: Place[] = [
         description: "fidralli, Koy Sinjaq Central Subdistrict, Koy Sinjaq District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/fidralli_pxl_20221025_124000739.webp',
@@ -987,7 +898,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'topzawa',
@@ -996,7 +906,6 @@ export const places: Place[] = [
         description: "Topzawa, Koy Sinjaq Central Subdistrict, Koy Sinjaq District.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/topzawa_pxl_20221025_131428889.webp',
@@ -1004,7 +913,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'near-zakho',
@@ -1013,7 +921,6 @@ export const places: Place[] = [
         description: "Zakho Central Subdistrict, Zakho District, Duhok Governorate.",
         visitDate: "October 2022",
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/zakho_central_subdistrict_pxl_20221026_154349549.webp',
@@ -1021,7 +928,6 @@ export const places: Place[] = [
                 caption: '',
             },
         ],
-        stories: [],
     },
     {
         id: 'kawlokan-canyon',
@@ -1030,7 +936,6 @@ export const places: Place[] = [
         description: 'The canyon floor at Kawlokan, in the Rawanduz district.',
         visitDate: 'October 2022',
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kawlokan_canyon_360.webp',
@@ -1046,7 +951,6 @@ export const places: Place[] = [
                 },
             },
         ],
-        stories: [],
     },
     {
         id: 'kawlokan',
@@ -1055,7 +959,6 @@ export const places: Place[] = [
         description: 'The canyon rim at Kawlokan, in the Rawanduz district.',
         visitDate: 'November 2024',
         type: 'nature',
-        importance: 'high',
         photos: [
             {
                 src: 'textures/photos/kawlokan_rim_360.webp',
@@ -1084,6 +987,5 @@ export const places: Place[] = [
                 },
             },
         ],
-        stories: [],
     },
 ];

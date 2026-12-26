@@ -10,13 +10,11 @@
     "isolatedModules": true,
     "noEmit": true,
     
-    /* noImplicitAny is the remaining step of the JavaScript migration */
     "strict": true,
-    "noImplicitAny": false,
     "noUnusedLocals": true,
     "noUnusedParameters": false,
     
     "skipLibCheck": true
   },
-  "include": ["public/src"]
+  "include": ["public/src", "tests"]
 }

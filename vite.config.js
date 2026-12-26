@@ -4,7 +4,7 @@ import { join } from 'path';
 
 const page = (name) => join(process.cwd(), 'public', `${name}.html`);
 
-export default defineConfig(({ command }) => ({
+export default defineConfig({
   // Set the root directory to 'public' since that's where your HTML and assets are
   root: 'public',
 
@@ -22,15 +22,12 @@ export default defineConfig(({ command }) => ({
     open: true
   },
   
-  // Strip debug logging from production bundles; warnings and errors are kept
-  esbuild: command === 'build' ? { pure: ['console.log', 'console.trace'] } : {},
-
   // Build configuration
   build: {
     outDir: '../dist',
     emptyOutDir: true,
     sourcemap: true,
-    chunkSizeWarningLimit: 1000, // Increase warning limit to 1MB
+    chunkSizeWarningLimit: 1100, // MapLibre alone is just over 1 MB; it loads after the globe
     rollupOptions: {
       input: {
         main: page('index'),
@@ -64,4 +61,4 @@ export default defineConfig(({ command }) => ({
     include: ['three'],
     exclude: ['@photo-sphere-viewer/core'] // Exclude from pre-bundling to allow dynamic imports
   }
-}));
+});
