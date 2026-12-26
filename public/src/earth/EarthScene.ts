@@ -1,3 +1,4 @@
+import * as THREE from 'three';
 import { Lighting } from './Lighting.js';
 import { Geometry } from './Geometry.js';
 import { Starfield } from './Starfield.js';
@@ -5,6 +6,14 @@ import { Astronaut } from './Astronaut.js';
 import { Satellites } from './Satellites.js';
 import { ShootingStars } from './ShootingStars.js';
 import { MathUtils } from '../utils/MathUtils.js';
+import { prefersReducedMotion } from '../utils/motion.js';
+
+// Ambient motion in degrees per second
+const EARTH_ROTATION = 3;
+const CLOUD_ROTATION = 6;
+const SUN_ORBIT = 3.6;
+// Longest step a single frame may advance, so a background tab does not jump ahead
+const MAX_FRAME_SECONDS = 0.1;
 
 const TIME_WARP_PEAK = 8;
 const TIME_WARP_RAMP_MS = 1600;
@@ -36,22 +45,19 @@ export type TimeWarpResult = 'warp' | 'death' | 'revive' | 'idle';
  * EarthScene - Main class for managing the 3D Earth scene
  */
 export class EarthScene {
-    THREE: any;
     isInitialized: boolean;
-    scene: any;
-    camera: any;
-    lighting: any;
-    geometry: any;
-    starfield: any;
+    scene!: THREE.Scene;
+    camera!: THREE.PerspectiveCamera;
+    lighting!: Lighting;
+    geometry!: Geometry;
+    starfield!: Starfield;
     astronaut!: Astronaut;
     satellites!: Satellites;
     shootingStars!: ShootingStars;
     scrollProgress: number;
-    isScrolling: boolean;
     hasStartedMorphing: boolean;
     currentRotationY: number;
-    targetRotationY: number;
-    rotationSpeed: number;
+    lastUpdate = performance.now();
     cloudRotationY: number;
     sunAngle: number;
     timeScale: number;
@@ -74,17 +80,12 @@ export class EarthScene {
     _morphStartSunAngle: number;
     _morphTargetSunAngle: number;
 
-    constructor(THREE: any) {
-        this.THREE = THREE;
+    constructor() {
         this.isInitialized = false;
         
-        // Initialize fields to avoid TS type warnings
         this.scrollProgress = 0;
-        this.isScrolling = false;
         this.hasStartedMorphing = false;
         this.currentRotationY = 0;
-        this.targetRotationY = 0;
-        this.rotationSpeed = 0;
         this.cloudRotationY = 0;
         this.sunAngle = 0;
         this.timeScale = 1;
@@ -114,25 +115,22 @@ export class EarthScene {
     init() {
         if (this.isInitialized) return;
         
-        this.scene = new this.THREE.Scene();
-        this.camera = new this.THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
+        this.scene = new THREE.Scene();
+        this.camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 200);
         this.camera.position.set(0, 0, 15);
 
         // Initialize components
-        this.lighting = new Lighting(this.scene, this.THREE);
-        this.geometry = new Geometry(this.scene, this.THREE);
-        this.starfield = new Starfield(this.scene, this.THREE);
+        this.lighting = new Lighting(this.scene);
+        this.geometry = new Geometry(this.scene);
+        this.starfield = new Starfield(this.scene);
         this.astronaut = new Astronaut(this.scene);
         this.satellites = new Satellites(this.scene);
         this.shootingStars = new ShootingStars(this.scene);
         
         // Initialize state
         this.scrollProgress = 1; // 1 = sphere, 0 = flat
-        this.isScrolling = false;
         this.hasStartedMorphing = false;
         this.currentRotationY = 0;
-        this.targetRotationY = 0;
-        this.rotationSpeed = 0.05;
         this.cloudRotationY = 0;
         this.sunAngle = 0.2;
         this.timeScale = 1;
@@ -147,15 +145,12 @@ export class EarthScene {
         this.epochLightingApplied = false;
         
         this.isInitialized = true;
-        console.log('EarthScene initialized');
     }
 
     /**
      * Update transformation based on scroll progress
      */
-    updateTransformation(progress) {
-        if (!this.geometry.getEarthMesh()) return;
-
+    updateTransformation(progress: number) {
         // Leaving the globe restores a living Earth and breaks a warp chain
         if (progress > 0.01) {
             if (this.epoch) this.clearEpoch();
@@ -187,10 +182,7 @@ export class EarthScene {
             this.cloudRotationY = this._morphStartCloudRotationY + (this._morphTargetCloudRotationY - this._morphStartCloudRotationY) * rotProgress;
             this.sunAngle = this._morphStartSunAngle + (this._morphTargetSunAngle - this._morphStartSunAngle) * rotProgress;
             
-            if (this.lighting && this.lighting.lights.sun) {
-                this.lighting.lights.sun.position.x = Math.cos(this.sunAngle) * 50;
-                this.lighting.lights.sun.position.z = Math.sin(this.sunAngle) * 50;
-            }
+            this.placeSun();
         }
         
         // Convert progress to scrollProgress
@@ -214,7 +206,7 @@ export class EarthScene {
     /**
      * Handle final zoom phase
      */
-    handleFinalZoom(progress) {
+    handleFinalZoom(progress: number) {
         const cubeUnfold = this.geometry.cubeUnfold;
         if (cubeUnfold?.style === 'cube-zoom') {
             this.camera.position.set(0, 0, cubeUnfold.cameraZ(progress, this.camera));
@@ -226,7 +218,7 @@ export class EarthScene {
         if (progress < 0.85) {
             // Gradual zoom in during morphing
             cameraZ = 15 - progress * 8; // Zoom from 15 to 7
-            this.geometry.getEarthMesh().scale.setScalar(1.0);
+            this.geometry.spherePlane.scale.setScalar(1.0);
         } else {
             // Final zoom phase with scaling for full-screen effect
             const finalProgress = (progress - 0.85) / 0.15;
@@ -236,7 +228,7 @@ export class EarthScene {
             
             // Scale up the plane to fill the screen
             const scaleMultiplier = 1 + smoothFinal * 2.5; // Scale up to 3.5x
-            this.geometry.getEarthMesh().scale.setScalar(scaleMultiplier);
+            this.geometry.spherePlane.scale.setScalar(scaleMultiplier);
         }
         
         // Apply camera position
@@ -373,9 +365,7 @@ export class EarthScene {
     }
 
     applyEpochLighting() {
-        const sun = this.lighting?.lights?.sun;
-        const hemi = this.lighting?.lights?.hemi;
-        if (!sun || !hemi) return;
+        const { sun, hemi } = this.lighting.lights;
 
         const dead = 1 - this.vitality;
         if (dead < 0.001 && this.flash < 0.001) {
@@ -400,16 +390,11 @@ export class EarthScene {
     }
 
     restoreLights() {
-        const sun = this.lighting?.lights?.sun;
-        const hemi = this.lighting?.lights?.hemi;
-        if (sun) {
-            sun.intensity = SUN_INTENSITY;
-            sun.color.setHex(SUN_COLOR);
-        }
-        if (hemi) {
-            hemi.intensity = HEMI_INTENSITY;
-            hemi.color.setHex(HEMI_COLOR);
-        }
+        const { sun, hemi } = this.lighting.lights;
+        sun.intensity = SUN_INTENSITY;
+        sun.color.setHex(SUN_COLOR);
+        hemi.intensity = HEMI_INTENSITY;
+        hemi.color.setHex(HEMI_COLOR);
         this.epochLightingApplied = false;
     }
 
@@ -440,57 +425,51 @@ export class EarthScene {
     }
 
     update() {
-        if (!this.geometry.getEarthMesh()) return;
+        const now = performance.now();
+        const seconds = Math.min((now - this.lastUpdate) / 1000, MAX_FRAME_SECONDS);
+        this.lastUpdate = now;
+        this.advance(seconds);
+    }
 
+    /**
+     * Move the scene forward by the given time, independent of the display refresh rate
+     */
+    advance(seconds: number) {
         if (this.epoch) this.updateEpoch();
         else this.updateTimeScale();
 
-        this.astronaut.update(this.timeScale);
-        this.satellites.update(this.timeScale);
-        this.shootingStars.update();
-        
-        // Handle natural Earth rotation vs morphing animation
-        const shouldRotate = !this.isScrolling && (!this.hasStartedMorphing || this.scrollProgress === 1);
-        
-        if (shouldRotate) {
-            const scale = this.timeScale;
-            // Natural rotation when not morphing
-            this.currentRotationY += this.THREE.MathUtils.degToRad(0.05) * scale;
-            this.targetRotationY = this.currentRotationY;
-            
-            // Update cloud rotation independently
-            this.cloudRotationY += this.THREE.MathUtils.degToRad(0.1) * scale;
-            
-            // Orbit the sun for day/night cycle
-            this.sunAngle += this.THREE.MathUtils.degToRad(0.06) * scale;
-            if (this.lighting && this.lighting.lights.sun) {
-                this.lighting.lights.sun.position.x = Math.cos(this.sunAngle) * 50;
-                this.lighting.lights.sun.position.z = Math.sin(this.sunAngle) * 50;
-            }
-        }
-        
-        // Apply base rotation only (mouse rotation disabled)
-        const totalRotationY = this.currentRotationY;
-        
-        // Update geometry rotation
-        this.geometry.updateRotation(totalRotationY, this.cloudRotationY, this.isScrolling || this.hasStartedMorphing);
+        // With reduced motion nothing drifts by itself; effects the visitor asks for still play
+        const ambient = !prefersReducedMotion();
+        const orbitScale = ambient || this.timeWarp || this.epoch ? this.timeScale : 0;
 
-        if (this.lighting?.lights.sun) {
-            this.camera.updateMatrixWorld();
-            this.geometry.updateSunDirection(this.lighting.lights.sun.position, this.camera);
+        this.astronaut.update(this.timeScale, seconds, ambient);
+        this.satellites.update(orbitScale, seconds);
+        this.shootingStars.update(seconds, ambient);
+
+        // Rotate only at rest; while scrolling the morph drives the rotation
+        if (!this.hasStartedMorphing || this.scrollProgress === 1) {
+            const step = THREE.MathUtils.degToRad(orbitScale * seconds);
+            this.currentRotationY += EARTH_ROTATION * step;
+            this.cloudRotationY += CLOUD_ROTATION * step;
+            this.sunAngle += SUN_ORBIT * step;
+            this.placeSun();
         }
-        
+
+        this.geometry.updateRotation(this.currentRotationY, this.cloudRotationY, this.hasStartedMorphing);
+
+        this.camera.updateMatrixWorld();
+        this.geometry.updateSunDirection(this.lighting.lights.sun.position, this.camera);
+
         // Update starfield; mouse parallax only on the unscrolled start view
         this.starfield.update(this.scrollProgress === 1);
 
         this.applyEpochLighting();
     }
 
-    /**
-     * Set scrolling state
-     */
-    setScrolling(isScrolling) {
-        this.isScrolling = isScrolling;
+    placeSun() {
+        const sun = this.lighting.lights.sun;
+        sun.position.x = Math.cos(this.sunAngle) * 50;
+        sun.position.z = Math.sin(this.sunAngle) * 50;
     }
 
     /**
@@ -500,10 +479,8 @@ export class EarthScene {
         this.scrollProgress = 1;
         this.hasStartedMorphing = false;
         this.currentRotationY = 0;
-        this.targetRotationY = 0;
         this.cloudRotationY = 0;
         this.sunAngle = 0.2;
-        this.isScrolling = false;
 
         this.clearEpoch();
         
@@ -512,79 +489,6 @@ export class EarthScene {
         
         // Reset camera
         this.camera.position.set(0, 0, 15);
-        
-        // Mouse rotation disabled - no reset needed
-    }
-
-    /**
-     * Get scene
-     */
-    getScene() {
-        return this.scene;
-    }
-
-    /**
-     * Get camera
-     */
-    getCamera() {
-        return this.camera;
-    }
-
-    /**
-     * Get Earth mesh
-     */
-    getEarthMesh() {
-        return this.geometry.getEarthMesh();
-    }
-
-    /**
-     * Get cloud layer
-     */
-    getCloudLayer() {
-        return this.geometry.getCloudLayer();
-    }
-
-    /**
-     * Get atmosphere
-     */
-    getAtmosphere() {
-        return this.geometry.getAtmosphere();
-    }
-
-    /**
-     * Get starfield
-     */
-    getStarfield() {
-        return this.starfield.getStars();
-    }
-
-    /**
-     * Get lighting
-     */
-    getLighting() {
-        return this.lighting;
-    }
-
-
-    /**
-     * Get scroll progress
-     */
-    getScrollProgress() {
-        return this.scrollProgress;
-    }
-
-    /**
-     * Check if morphing has started
-     */
-    hasMorphingStarted() {
-        return this.hasStartedMorphing;
-    }
-
-    /**
-     * Check if currently scrolling
-     */
-    isCurrentlyScrolling() {
-        return this.isScrolling;
     }
 
     /**
@@ -599,6 +503,5 @@ export class EarthScene {
         this.shootingStars.destroy();
         
         this.isInitialized = false;
-        console.log('EarthScene destroyed');
     }
 }

@@ -1,11 +1,13 @@
+import * as THREE from 'three';
 import { CubeUnfold, getMorphStyle } from './CubeUnfold.js';
 import { MathUtils } from '../utils/MathUtils.js';
+import { isSmallOrTouchScreen } from '../utils/device.js';
 import { COLOR_GRADE_APPLY_GLSL, COLOR_GRADE_GLSL, NIGHT_EMISSIVE, OCEAN_GLOSS_GLSL, SURFACE_UNIFORMS_GLSL, type SurfaceUniforms, nightLightsGlsl } from './SurfaceShader.js';
 
 const CLOUD_OPACITY = 0.9;
 
 // Many phone GPUs cap textures at 4096 px, so small screens get the half-resolution maps
-const SMALL_SCREEN = window.innerWidth <= 768 || 'ontouchstart' in window;
+const SMALL_SCREEN = isSmallOrTouchScreen();
 const EARTH_DAY_TEXTURE = SMALL_SCREEN ? 'textures/earth-day-2700.webp' : 'textures/earth-day-5400.webp';
 const CLOUD_TEXTURE = SMALL_SCREEN ? 'textures/clouds-2048.webp' : 'textures/Clouds.webp';
 
@@ -18,27 +20,52 @@ const DEAD_GRADE_MATRIX = [
 const DEAD_GRADE_OFFSET = [0.025, 0.01, 0.0];
 const IDENTITY_GRADE = [1, 0, 0, 0, 1, 0, 0, 0, 1];
 
+const EARTH_RADIUS = 2.5;
+const CLOUD_RADIUS = 2.52;
+
+/**
+ * Flat 2:1 map plane whose first morph target is a sphere, so an influence of 1 shows the globe
+ */
+function createMorphPlane(radius: number): THREE.PlaneGeometry {
+    const geometry = new THREE.PlaneGeometry(Math.PI * 5, Math.PI * 2.5, 128, 64);
+    const uvs = geometry.attributes.uv;
+    const positions: number[] = [];
+    const normals: number[] = [];
+    const point = new THREE.Vector3();
+
+    for (let i = 0; i < uvs.count; i++) {
+        point.setFromSphericalCoords(radius, Math.PI * (1 - uvs.getY(i)), Math.PI * (uvs.getX(i) - 0.5) * 2);
+        positions.push(point.x, point.y, point.z);
+        point.normalize();
+        normals.push(point.x, point.y, point.z);
+    }
+
+    geometry.morphAttributes.position = [new THREE.Float32BufferAttribute(positions, 3)];
+    geometry.morphAttributes.normal = [new THREE.Float32BufferAttribute(normals, 3)];
+    return geometry;
+}
+
+/** 1 = sphere, 0 = flat map */
+function setSphereInfluence(mesh: THREE.Mesh, value: number) {
+    if (mesh.morphTargetInfluences) mesh.morphTargetInfluences[0] = value;
+}
+
 /**
  * Geometry - Handles Earth geometry creation and morphing
  */
 export class Geometry {
-    scene: any;
-    THREE: any;
-    spherePlane: any;
-    cloudLayer: any;
-    atmosphere: any;
+    scene: THREE.Scene;
+    spherePlane!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+    cloudLayer!: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshStandardMaterial>;
+    atmosphere!: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial>;
     cubeUnfold: CubeUnfold | null;
     surfaceUniforms: SurfaceUniforms;
     vitality: number;
     flash: number;
     baseGrade: { m: number[]; o: number[] };
 
-    constructor(scene: any, THREE: any) {
+    constructor(scene: THREE.Scene) {
         this.scene = scene;
-        this.THREE = THREE;
-        this.spherePlane = null;
-        this.cloudLayer = null;
-        this.atmosphere = null;
         this.cubeUnfold = null;
         this.vitality = 1;
         this.flash = 0;
@@ -60,7 +87,7 @@ export class Geometry {
         const style = getMorphStyle();
         if (style !== 'classic') {
             const { map, emissiveMap } = this.spherePlane.material;
-            this.cubeUnfold = new CubeUnfold(scene, THREE, map, style, emissiveMap, this.surfaceUniforms);
+            this.cubeUnfold = new CubeUnfold(scene, map, style, emissiveMap, this.surfaceUniforms);
         }
     }
 
@@ -68,47 +95,17 @@ export class Geometry {
      * Create morphing geometry for Earth
      */
     createMorphingGeometry() {
-        const segW = 128, segH = 64;
-        const planeGeom = new this.THREE.PlaneGeometry(Math.PI * 5, Math.PI * 2.5, segW, segH);
-
-        planeGeom.morphAttributes.position = [];
-        planeGeom.morphAttributes.normal = [];
-
-        const sphereFormation: number[] = [];
-        const sphereNormals: number[] = [];
-
-        const uvs = planeGeom.attributes.uv;
-        const uv = new this.THREE.Vector2();
-        const t = new this.THREE.Vector3();
-
-        for (let i = 0; i < uvs.count; i++) {
-            uv.fromBufferAttribute(uvs, i);
-
-            t.setFromSphericalCoords(
-                2.5,
-                Math.PI * (1 - uv.y),
-                Math.PI * (uv.x - 0.5) * 2
-            );
-
-            sphereFormation.push(t.x, t.y, t.z);
-
-            const len = Math.hypot(t.x, t.y, t.z) || 1;
-            sphereNormals.push(t.x / len, t.y / len, t.z / len);
-        }
-
-        planeGeom.morphAttributes.position[0] = new this.THREE.Float32BufferAttribute(sphereFormation, 3);
-        planeGeom.morphAttributes.normal[0] = new this.THREE.Float32BufferAttribute(sphereNormals, 3);
-
-        const loader = new this.THREE.TextureLoader();
+        const planeGeom = createMorphPlane(EARTH_RADIUS);
+        const loader = new THREE.TextureLoader();
         const earthTexture = loader.load(
             EARTH_DAY_TEXTURE,
             undefined,
             undefined,
             (e) => console.error('Earth texture load error', e)
         );
-        earthTexture.colorSpace = this.THREE.SRGBColorSpace;
-        earthTexture.minFilter = this.THREE.LinearMipmapLinearFilter;
-        earthTexture.magFilter = this.THREE.LinearFilter;
+        earthTexture.colorSpace = THREE.SRGBColorSpace;
+        earthTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        earthTexture.magFilter = THREE.LinearFilter;
 
         const nightTexture = loader.load(
             'textures/earth-night.webp',
@@ -116,15 +113,15 @@ export class Geometry {
             undefined,
             (e) => console.error('Night texture load error', e)
         );
-        nightTexture.colorSpace = this.THREE.SRGBColorSpace;
-        nightTexture.minFilter = this.THREE.LinearMipmapLinearFilter;
-        nightTexture.magFilter = this.THREE.LinearFilter;
+        nightTexture.colorSpace = THREE.SRGBColorSpace;
+        nightTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        nightTexture.magFilter = THREE.LinearFilter;
 
-        const mat = new this.THREE.MeshStandardMaterial({
+        const mat = new THREE.MeshStandardMaterial({
             map: earthTexture,
             emissiveMap: nightTexture,
             ...NIGHT_EMISSIVE,
-            side: this.THREE.DoubleSide,
+            side: THREE.DoubleSide,
             metalness: 0,
             roughness: 1
         });
@@ -138,15 +135,14 @@ export class Geometry {
                 .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>\n${COLOR_GRADE_APPLY_GLSL}`);
         };
 
-        this.spherePlane = new this.THREE.Mesh(planeGeom, mat);
+        this.spherePlane = new THREE.Mesh(planeGeom, mat);
         this.spherePlane.castShadow = false;
         this.spherePlane.receiveShadow = false;
-        this.spherePlane.rotation.z = this.THREE.MathUtils.degToRad(23.5);
-        this.spherePlane.morphTargetInfluences[0] = 1;
+        this.spherePlane.rotation.z = THREE.MathUtils.degToRad(23.5);
+        setSphereInfluence(this.spherePlane, 1);
         this.spherePlane.renderOrder = 0;
 
         this.scene.add(this.spherePlane);
-        console.log('Earth geometry created');
     }
 
     /**
@@ -183,8 +179,8 @@ export class Geometry {
             }
         `;
 
-        const atmosphereGeom = new this.THREE.SphereGeometry(2.8, 32, 32);
-        const atmosphereMaterial = new this.THREE.ShaderMaterial({
+        const atmosphereGeom = new THREE.SphereGeometry(2.8, 32, 32);
+        const atmosphereMaterial = new THREE.ShaderMaterial({
             uniforms: {
                 uSunDirView: this.surfaceUniforms.uSunDirView,
                 uColorMatrix: this.surfaceUniforms.uColorMatrix,
@@ -194,72 +190,41 @@ export class Geometry {
             },
             vertexShader: atmosphereVertexShader,
             fragmentShader: atmosphereFragmentShader,
-            side: this.THREE.BackSide,
-            blending: this.THREE.AdditiveBlending,
+            side: THREE.BackSide,
+            blending: THREE.AdditiveBlending,
             transparent: true,
             depthWrite: false
         });
 
-        this.atmosphere = new this.THREE.Mesh(atmosphereGeom, atmosphereMaterial);
-        this.atmosphere.rotation.z = this.THREE.MathUtils.degToRad(23.5);
+        this.atmosphere = new THREE.Mesh(atmosphereGeom, atmosphereMaterial);
+        this.atmosphere.rotation.z = THREE.MathUtils.degToRad(23.5);
         this.atmosphere.position.set(0, 0, 0);
 
         this.scene.add(this.atmosphere);
-        console.log('Atmosphere created');
     }
 
     /**
      * Create cloud layer
      */
     createCloudLayer() {
-        const segW = 128, segH = 64;
-        const cloudPlaneGeom = new this.THREE.PlaneGeometry(Math.PI * 5, Math.PI * 2.5, segW, segH);
-
-        cloudPlaneGeom.morphAttributes.position = [];
-        cloudPlaneGeom.morphAttributes.normal = [];
-
-        const cloudSphereFormation: number[] = [];
-        const cloudSphereNormals: number[] = [];
-
-        const uvs = cloudPlaneGeom.attributes.uv;
-        const uv = new this.THREE.Vector2();
-        const t = new this.THREE.Vector3();
-
-        for (let i = 0; i < uvs.count; i++) {
-            uv.fromBufferAttribute(uvs, i);
-
-            t.setFromSphericalCoords(
-                2.52,
-                Math.PI * (1 - uv.y),
-                Math.PI * (uv.x - 0.5) * 2
-            );
-
-            cloudSphereFormation.push(t.x, t.y, t.z);
-
-            const len = Math.hypot(t.x, t.y, t.z) || 1;
-            cloudSphereNormals.push(t.x / len, t.y / len, t.z / len);
-        }
-
-        cloudPlaneGeom.morphAttributes.position[0] = new this.THREE.Float32BufferAttribute(cloudSphereFormation, 3);
-        cloudPlaneGeom.morphAttributes.normal[0] = new this.THREE.Float32BufferAttribute(cloudSphereNormals, 3);
-
-        const loader = new this.THREE.TextureLoader();
+        const cloudPlaneGeom = createMorphPlane(CLOUD_RADIUS);
+        const loader = new THREE.TextureLoader();
         const cloudTexture = loader.load(
             CLOUD_TEXTURE,
             undefined,
             undefined,
             (e) => console.error('Cloud texture load error', e)
         );
-        cloudTexture.minFilter = this.THREE.LinearMipmapLinearFilter;
-        cloudTexture.magFilter = this.THREE.LinearFilter;
+        cloudTexture.minFilter = THREE.LinearMipmapLinearFilter;
+        cloudTexture.magFilter = THREE.LinearFilter;
 
         // Clouds.webp has no alpha channel, so its brightness drives the coverage
-        const cloudMaterial = new this.THREE.MeshStandardMaterial({
+        const cloudMaterial = new THREE.MeshStandardMaterial({
             color: 0xf4f6fa,
             alphaMap: cloudTexture,
             transparent: true,
             opacity: CLOUD_OPACITY,
-            side: this.THREE.FrontSide,
+            side: THREE.FrontSide,
             metalness: 0,
             roughness: 1.0,
             alphaTest: 0.02,
@@ -279,22 +244,19 @@ export class Geometry {
                 .replace('#include <colorspace_fragment>', `#include <colorspace_fragment>\n${COLOR_GRADE_APPLY_GLSL}\ngl_FragColor.a *= uVitality;`);
         };
 
-        this.cloudLayer = new this.THREE.Mesh(cloudPlaneGeom, cloudMaterial);
-        this.cloudLayer.rotation.z = this.THREE.MathUtils.degToRad(23.5);
+        this.cloudLayer = new THREE.Mesh(cloudPlaneGeom, cloudMaterial);
+        this.cloudLayer.rotation.z = THREE.MathUtils.degToRad(23.5);
         this.cloudLayer.position.set(0, 0, 0.02);
         this.cloudLayer.renderOrder = 1;
-        this.cloudLayer.morphTargetInfluences[0] = 1;
+        setSphereInfluence(this.cloudLayer, 1);
 
         this.scene.add(this.cloudLayer);
-        console.log('Cloud layer created');
     }
 
     /**
      * Update transformation based on progress
      */
-    updateTransformation(progress) {
-        if (!this.spherePlane) return;
-
+    updateTransformation(progress: number) {
         this.surfaceUniforms.uSurfaceFx.value = 1 - MathUtils.clamp(progress / 0.15, 0, 1);
 
         if (this.cubeUnfold) {
@@ -308,13 +270,11 @@ export class Geometry {
 
         // Convert progress to scrollProgress
         const scrollProgress = 1 - progress;
-        this.spherePlane.morphTargetInfluences[0] = scrollProgress;
+        setSphereInfluence(this.spherePlane, scrollProgress);
 
         // Update cloud layer
-        if (this.cloudLayer?.morphTargetInfluences) {
-            this.cloudLayer.morphTargetInfluences[0] = scrollProgress;
-            this.updateCloudLayerScaling(progress);
-        }
+        setSphereInfluence(this.cloudLayer, scrollProgress);
+        this.updateCloudLayerScaling(progress);
 
         // Update atmosphere visibility
         if (this.atmosphere) {
@@ -329,7 +289,7 @@ export class Geometry {
      * Sphere → cube → net transition. The regular plane mesh is shown as the sphere at rest
      * and, for cube-fade only, again as the flat map once the net has faded into it.
      */
-    updateCubeTransformation(progress) {
+    updateCubeTransformation(progress: number) {
         const cubeUnfold = this.cubeUnfold;
         if (!cubeUnfold) return;
         const { unfoldEnd, fadeEnd } = cubeUnfold.stages;
@@ -339,26 +299,24 @@ export class Geometry {
 
         if (progress === 0) {
             this.spherePlane.visible = true;
-            this.spherePlane.morphTargetInfluences[0] = 1;
+            setSphereInfluence(this.spherePlane, 1);
             this.setPlaneOpacity(1);
         } else if (!fadesIntoPlane || progress < unfoldEnd) {
             this.spherePlane.visible = false;
         } else {
             this.spherePlane.visible = true;
-            this.spherePlane.morphTargetInfluences[0] = 0;
+            setSphereInfluence(this.spherePlane, 0);
             this.setPlaneOpacity(progress >= fadeEnd ? 1 : cubeUnfold.stageProgress(progress).fade);
         }
 
-        if (!this.cloudLayer?.morphTargetInfluences) return;
-
         if (fadesIntoPlane && progress >= fadeEnd) {
             this.cloudLayer.visible = true;
-            this.cloudLayer.morphTargetInfluences[0] = 0;
+            setSphereInfluence(this.cloudLayer, 0);
             this.updateCloudLayerScaling(progress);
             this.cloudLayer.material.opacity *= MathUtils.clamp((progress - fadeEnd) / 0.06, 0, 1);
         } else {
             const opacity = CLOUD_OPACITY * (1 - MathUtils.clamp(progress / 0.08, 0, 1));
-            this.cloudLayer.morphTargetInfluences[0] = 1;
+            setSphereInfluence(this.cloudLayer, 1);
             this.cloudLayer.scale.setScalar(1);
             this.cloudLayer.position.z = 0.02;
             this.cloudLayer.material.opacity = opacity;
@@ -366,7 +324,7 @@ export class Geometry {
         }
     }
 
-    setPlaneOpacity(opacity) {
+    setPlaneOpacity(opacity: number) {
         const material = this.spherePlane.material;
         const transparent = opacity < 1;
         material.opacity = opacity;
@@ -379,7 +337,7 @@ export class Geometry {
     /**
      * Update cloud layer scaling during transformation
      */
-    updateCloudLayerScaling(progress) {
+    updateCloudLayerScaling(progress: number) {
         const earthScale = this.spherePlane.scale.x;
 
         if (progress > 0) {
@@ -419,9 +377,9 @@ export class Geometry {
     /**
      * Update tilt during transformation
      */
-    updateTilt(progress) {
+    updateTilt(progress: number) {
         const scrollProgress = 1 - progress;
-        let targetTilt = scrollProgress * this.THREE.MathUtils.degToRad(23.5);
+        let targetTilt = scrollProgress * THREE.MathUtils.degToRad(23.5);
 
         if (this.cubeUnfold) {
             targetTilt = this.cubeUnfold.tilt(progress);
@@ -446,7 +404,7 @@ export class Geometry {
     /**
      * Update rotation
      */
-    updateRotation(rotationY, cloudRotationY, isTransforming) {
+    updateRotation(rotationY: number, cloudRotationY: number, isTransforming: boolean) {
         this.spherePlane.rotation.y = rotationY;
         this.cubeUnfold?.setRotationY(rotationY);
 
@@ -466,7 +424,7 @@ export class Geometry {
     /**
      * Update the sun direction (in view space) used by night lights, ocean gloss and atmosphere
      */
-    updateSunDirection(sunPosition, camera) {
+    updateSunDirection(sunPosition: THREE.Vector3, camera: THREE.Camera) {
         this.surfaceUniforms.uSunDirView.value
             .copy(sunPosition)
             .normalize()
@@ -503,24 +461,6 @@ export class Geometry {
             m[6], m[7], m[8]
         );
         this.surfaceUniforms.uColorOffset.value.set(o[0] + boost, o[1] + boost, o[2] + boost * 0.92);
-    }
-
-    getEarthMesh() {
-        return this.spherePlane;
-    }
-
-    /**
-     * Get cloud layer
-     */
-    getCloudLayer() {
-        return this.cloudLayer;
-    }
-
-    /**
-     * Get atmosphere
-     */
-    getAtmosphere() {
-        return this.atmosphere;
     }
 
     /**

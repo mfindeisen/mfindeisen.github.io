@@ -1,12 +1,14 @@
 import * as THREE from 'three';
 import { EarthScene } from '../earth/EarthScene.js';
 import { t } from '../i18n/i18n.js';
-import { PlacesManager } from '../PlacesManager.js';
 import { ScrollController } from '../ScrollController.js';
 import { UIManager } from '../ui/UIManager.js';
 import { Tooltip } from '../ui/Tooltip.js';
-import { MapManager, mapHandoffProgress } from '../map/MapManager.js';
+import { mapHandoffProgress } from '../map/handoff.js';
+import type { MapManager } from '../map/MapManager.js';
+import type { PlacesManager } from '../places/PlacesManager.js';
 import { MobileTouchHandler } from '../ui/MobileTouchHandler.js';
+import { MathUtils } from '../utils/MathUtils.js';
 import { prefersReducedMotion } from '../utils/motion.js';
 
 import { EasterEggManager } from '../effects/EasterEggManager.js';
@@ -15,22 +17,34 @@ import { EasterEggManager } from '../effects/EasterEggManager.js';
 const ERBIL_CENTER: [number, number] = [44.0100967, 36.1892566];
 const ERBIL_ZOOM = 13;
 
+const MAP_STYLE_URL = 'https://api.maptiler.com/maps/0199257a-01d6-7358-b3cb-99a4e119c9cb/style.json';
+// Restricted to the production domain, so it is safe to publish
+const MAPTILER_KEY = '8gl234ODD2pw5oJkzeVo';
+// How long the flight waits for the map before the visitor gets the portfolio instead
+const MAP_TIMEOUT_MS = 15000;
+const MAP_LOADING_HINT_MS = 800;
+
+/** MapLibre is large, so everything that needs it is loaded separately from the globe */
+const importMapModules = () => Promise.all([
+    import('../map/MapManager.js'),
+    import('../places/PlacesManager.js')
+]);
+
 export class App {
     uiManager!: UIManager;
     tooltip!: Tooltip;
     scrollController!: ScrollController;
-    mapManager!: MapManager;
+    mapManager?: MapManager;
     earthScene!: EarthScene;
     renderer!: THREE.WebGLRenderer;
-    mapTilerMap: any;
     placesManager?: PlacesManager;
-    mobileTouchHandler!: MobileTouchHandler;
     easterEggManager!: EasterEggManager;
     lastScrollProgress: number;
     isSceneHidden = false;
     texturesReady!: Promise<void>;
     // Bumped on every journey start and reset, so callbacks of an abandoned journey can tell they are stale
     journeyToken = 0;
+    private mapReady: Promise<MapManager> | null = null;
     portfolioTimer: ReturnType<typeof setTimeout> | undefined;
 
     constructor() {
@@ -58,7 +72,7 @@ export class App {
         }, 100);
     }
 
-    async init() {
+    init() {
         // Initialize UI manager
         this.uiManager = new UIManager();
 
@@ -67,9 +81,6 @@ export class App {
 
         // Initialize scroll controller
         this.scrollController = new ScrollController();
-
-        // Initialize map manager
-        this.mapManager = new MapManager();
 
         try {
             this.initRenderer();
@@ -82,28 +93,28 @@ export class App {
         this.setupLoader();
 
         // Initialize Earth scene
-        this.earthScene = new EarthScene(THREE);
+        this.earthScene = new EarthScene();
 
-        // Start rendering the globe right away instead of waiting for the map style to load
+        // Start rendering the globe right away
         this.animate();
 
-        // Buttons must work before the map has finished loading
+        // The globe and all buttons must work whether or not the map ever loads
         this.setupUIEvents();
-
-        // Initialize MapTiler
-        await this.initMapTiler();
-
-        // Setup event listeners
         this.setupEventListeners();
 
-        // Load the Erbil tiles in the background so the flight does not land on an empty map.
-        // Waiting for the first scroll spares the MapTiler quota for visitors who never start the journey,
-        // and waiting for the globe textures keeps both from competing for bandwidth.
-        Promise.all([this.texturesReady, this.firstScroll()]).then(() => {
-            if (this.mapManager.isMapInitialized() && this.uiManager.phase === 'globe') {
-                this.mapManager.prefetchArea(ERBIL_CENTER, [6, 8, 10, 12, ERBIL_ZOOM]);
-            }
-        });
+        // The code of the map comes from this server, so it can load once the globe is ready
+        this.texturesReady.then(importMapModules).catch(error => console.warn('Map code not preloaded:', error));
+
+        // MapTiler is only contacted when the visitor starts the journey. That spares the quota and
+        // the visitor's data, and the Erbil tiles still arrive before the flight does.
+        Promise.all([this.texturesReady, this.firstScroll()])
+            .then(() => this.loadMap())
+            .then(mapManager => {
+                if (this.uiManager.phase === 'globe') {
+                    return mapManager.prefetchArea(ERBIL_CENTER, [6, 8, 10, 12, ERBIL_ZOOM]);
+                }
+            })
+            .catch(error => console.warn('Map not loaded in advance:', error));
     }
 
     firstScroll() {
@@ -183,35 +194,34 @@ export class App {
     }
 
     /**
-     * Initialize MapTiler
+     * Load the map once. After a failure the next call tries again.
      */
-    async initMapTiler() {
-        try {
-            const isLocalhost = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1';
-            const localApiKey = typeof import.meta !== 'undefined' && import.meta.env ? import.meta.env.VITE_MAPTILER_LOCAL_API_KEY : null;
-            const apiKey = (isLocalhost && localApiKey) ? localApiKey : '8gl234ODD2pw5oJkzeVo';
+    loadMap(): Promise<MapManager> {
+        this.mapReady ??= this.createMap().catch(error => {
+            this.mapReady = null;
+            throw error;
+        });
+        return this.mapReady;
+    }
 
-            this.mapTilerMap = await this.mapManager.init(
-                'maptiler-map',
-                'https://api.maptiler.com/maps/0199257a-01d6-7358-b3cb-99a4e119c9cb/style.json',
-                apiKey
-            );
+    private async createMap(): Promise<MapManager> {
+        const [{ MapManager }, { PlacesManager }] = await importMapModules();
+        const isLocalhost = ['localhost', '127.0.0.1'].includes(window.location.hostname);
+        const localKey = import.meta.env.VITE_MAPTILER_LOCAL_API_KEY;
 
-            // Start with interactions disabled
-            this.mapManager.setInteractions(false);
+        this.mapManager ??= new MapManager();
+        const map = await this.mapManager.init(
+            'maptiler-map',
+            MAP_STYLE_URL,
+            (isLocalhost && localKey) || MAPTILER_KEY
+        );
 
-            // Initialize places manager
-            this.placesManager = new PlacesManager(this.mapTilerMap);
+        const coronaCompare = document.getElementById('corona-compare');
+        if (coronaCompare) this.mapManager.corona?.attach(coronaCompare);
 
-            const coronaCompare = document.getElementById('corona-compare');
-            if (coronaCompare) this.mapManager.attachCoronaCompare(coronaCompare);
-
-            // Set places manager reference in UI manager
-            this.uiManager.setPlacesManager(this.placesManager);
-
-        } catch (error) {
-            console.error('Failed to initialize MapTiler:', error);
-        }
+        this.placesManager = new PlacesManager(map);
+        this.uiManager.setPlacesManager(this.placesManager);
+        return this.mapManager;
     }
 
     setupEventListeners() {
@@ -222,8 +232,7 @@ export class App {
         window.addEventListener('scroll', this.onScroll.bind(this));
 
         // Mobile touch handling
-        this.mobileTouchHandler = new MobileTouchHandler(this);
-        this.mobileTouchHandler.setup();
+        new MobileTouchHandler(this).setup();
 
         // Easter egg controls
         this.easterEggManager = new EasterEggManager(this);
@@ -242,7 +251,7 @@ export class App {
         ui.getElement('reopenShowcaseBtn')?.addEventListener('click', () => ui.setActiveOverlay('showcase'));
         ui.getElement('backToBeginningBtn')?.addEventListener('click', () => this.backToBeginning());
         ui.getElement('coronaToggle')?.addEventListener('click', () => {
-            this.syncCoronaCompare(!this.mapManager.coronaCompare);
+            this.syncCoronaCompare(!this.mapManager?.corona?.active);
         });
     }
 
@@ -250,14 +259,16 @@ export class App {
      * Open or close the 1968/today divider and keep the toolbar button in step with it.
      */
     syncCoronaCompare(active: boolean) {
-        const shown = this.mapManager.setCoronaCompare(active);
+        const corona = this.mapManager?.corona;
+        corona?.setActive(active);
+        const shown = corona?.active ?? false;
         const button = this.uiManager.getElement('coronaToggle');
         button?.setAttribute('aria-pressed', shown ? 'true' : 'false');
         button?.setAttribute('aria-label', t(shown ? 'corona.hide' : 'corona.show'));
         button?.classList.toggle('is-active', shown);
     }
 
-    showTooltip(message, duration = 2000) {
+    showTooltip(message: string, duration = 2000) {
         this.tooltip.show(message, duration);
     }
 
@@ -299,26 +310,24 @@ export class App {
         ui.setPhase('flying');
         this.updateMapVisibility(1);
 
-        const mapReady = await this.waitForMap();
+        const mapManager = await this.waitForMap();
         if (token !== this.journeyToken) return;
-        if (!mapReady) {
-            console.error('MapTiler map not initialized after waiting');
-            ui.setPhase('globe');
-            ui.unlockScroll('journey');
+        if (!mapManager) {
+            this.abandonJourney(token);
             return;
         }
+        this.updateMapVisibility(1);
 
         try {
-            await this.mapManager.flyTo(ERBIL_CENTER, ERBIL_ZOOM, prefersReducedMotion() ? 0 : 4000);
+            await mapManager.flyTo(ERBIL_CENTER, ERBIL_ZOOM, prefersReducedMotion() ? 0 : 4000);
         } catch (error) {
             console.error('Error during flyTo animation:', error);
         }
         // reset() stops the camera, which also resolves the flight of an abandoned journey
         if (token !== this.journeyToken) return;
 
-        this.mapManager.setInteractions(true);
-        this.mapManager.ensureContainerInteractions(ui.getElement('mapContainer'));
-        this.placesManager?.addAllMarkers();
+        mapManager.setInteractions(true);
+        this.placesManager?.addMarkers();
         ui.setPhase('map');
 
         if (!ui.portfolioIntroDone) {
@@ -328,11 +337,26 @@ export class App {
         }
     }
 
-    async waitForMap() {
-        for (let attempt = 0; attempt < 50 && !this.mapManager.isMapInitialized(); attempt++) {
-            await new Promise(resolve => setTimeout(resolve, 100));
+    /**
+     * The map, or null if it fails or takes too long
+     */
+    private async waitForMap(): Promise<MapManager | null> {
+        const hint = setTimeout(() => this.tooltip.show(t('app.mapLoading'), 3000), MAP_LOADING_HINT_MS);
+        let timeout: ReturnType<typeof setTimeout> | undefined;
+        try {
+            return await Promise.race([
+                this.loadMap(),
+                new Promise<never>((_, reject) => {
+                    timeout = setTimeout(() => reject(new Error('Map timed out')), MAP_TIMEOUT_MS);
+                })
+            ]);
+        } catch (error) {
+            console.error('Map not available:', error);
+            return null;
+        } finally {
+            clearTimeout(hint);
+            clearTimeout(timeout);
         }
-        return this.mapManager.isMapInitialized();
     }
 
     animate() {
@@ -347,7 +371,7 @@ export class App {
         this.renderer.render(this.earthScene.scene, this.earthScene.camera);
     }
 
-    updateMapVisibility(progress, scrollingDown = true) {
+    updateMapVisibility(progress: number, scrollingDown = true) {
         const mapContainer = this.uiManager.getElement('mapContainer');
         const footer = this.uiManager.getElement('footer');
         if (!mapContainer) return;
@@ -364,7 +388,7 @@ export class App {
             return;
         }
 
-        this.mapManager.cancelPrefetch();
+        this.mapManager?.cancelPrefetch();
 
         // Once the flight has started the map stays fully visible, wherever the frozen scroll position is
         const followsScroll = phase === 'globe' || phase === 'returning';
@@ -372,10 +396,13 @@ export class App {
             ? Math.min((progress - activationThreshold) / (1 - activationThreshold), 1.0)
             : 1.0;
 
-        mapContainer.style.zIndex = '2';
-        mapContainer.style.opacity = fadeProgress.toString();
-        mapContainer.classList.add('visible');
-        this.hideBackgroundElements(fadeProgress);
+        // The unfolded net stays on screen until there is a map to replace it
+        if (this.mapManager?.isMapInitialized()) {
+            mapContainer.style.zIndex = '2';
+            mapContainer.style.opacity = fadeProgress.toString();
+            mapContainer.classList.add('visible');
+            this.hideBackgroundElements(fadeProgress);
+        }
 
         if (fadeProgress >= 0.5 && footer) {
             footer.style.marginBottom = window.innerWidth <= 768 ? '45px' : '25px';
@@ -387,7 +414,7 @@ export class App {
         }
     }
 
-    hideBackgroundElements(fadeProgress) {
+    hideBackgroundElements(fadeProgress: number) {
         const container = this.uiManager.getElement('container');
         if (container) {
             container.style.opacity = Math.max(0, 1 - fadeProgress * 2).toString();
@@ -417,53 +444,65 @@ export class App {
         ui.setActiveOverlay('none');
         ui.portfolioIntroDone = false;
 
-        if (this.placesManager) {
-            this.placesManager.removeAllMarkers();
-            this.placesManager.resetAllStates();
-        }
+        this.placesManager?.reset();
         this.syncCoronaCompare(false);
-        this.mapManager.reset();
-        const mapContainer = ui.getElement('mapContainer');
-        if (mapContainer) mapContainer.style.pointerEvents = '';
+        this.mapManager?.reset();
         this.earthScene.reset();
 
-        // Unlocking puts the page back at the bottom, from where the Earth wraps up again on the way to the top
-        ui.unlockScroll('journey');
+        this.leaveBottom();
+        this.scrollBackToTop(token);
+    }
+
+    /**
+     * Unlocking puts the page back at the bottom, from where the Earth wraps up again on the way to the top
+     */
+    private leaveBottom() {
+        this.uiManager.unlockScroll('journey');
         this.lastScrollProgress = 1;
         this.onScroll();
+    }
 
-        this.scrollBackToTop(token);
+    /**
+     * The map did not load, so take the visitor back to the start and show the portfolio there
+     */
+    private abandonJourney(token: number) {
+        this.uiManager.setPhase('returning');
+        this.leaveBottom();
+        this.tooltip.show(t('app.mapUnavailable'), 6000);
+        this.scrollBackToTop(token, () => this.uiManager.setActiveOverlay('portfolio'));
     }
 
     /**
      * Animated by hand, because browsers silently drop or cut short a native smooth scroll.
      * The return ends at the top, or wherever the visitor takes over by touching or wheeling.
      */
-    scrollBackToTop(token: number) {
+    scrollBackToTop(token: number, onTop?: () => void) {
         const startY = window.pageYOffset;
         const duration = prefersReducedMotion() ? 0 : 1800;
         const startTime = performance.now();
         let frame = 0;
 
-        const finish = () => {
+        const finish = (reachedTop: boolean) => {
             cancelAnimationFrame(frame);
-            window.removeEventListener('touchstart', finish);
-            window.removeEventListener('wheel', finish);
+            window.removeEventListener('touchstart', interrupt);
+            window.removeEventListener('wheel', interrupt);
             if (token !== this.journeyToken) return;
             this.uiManager.setPhase('globe');
             this.onScroll();
+            if (reachedTop) onTop?.();
         };
+        const interrupt = () => finish(false);
 
         const step = (now: number) => {
-            if (token !== this.journeyToken) return finish();
-            const t = duration ? Math.min((now - startTime) / duration, 1) : 1;
-            window.scrollTo({ top: startY * (1 - this.uiManager.easeInOutQuart(t)), behavior: 'instant' });
-            if (t < 1) frame = requestAnimationFrame(step);
-            else finish();
+            if (token !== this.journeyToken) return finish(false);
+            const progress = duration ? Math.min((now - startTime) / duration, 1) : 1;
+            window.scrollTo({ top: startY * (1 - MathUtils.easeInOutQuart(progress)), behavior: 'instant' });
+            if (progress < 1) frame = requestAnimationFrame(step);
+            else finish(true);
         };
 
-        window.addEventListener('touchstart', finish, { passive: true });
-        window.addEventListener('wheel', finish, { passive: true });
+        window.addEventListener('touchstart', interrupt, { passive: true });
+        window.addEventListener('wheel', interrupt, { passive: true });
         frame = requestAnimationFrame(step);
     }
 }

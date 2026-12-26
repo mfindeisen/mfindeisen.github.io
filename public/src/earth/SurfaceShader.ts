@@ -1,14 +1,16 @@
+import type { Matrix3, Vector3 } from 'three';
+
 /**
  * Shared shader patches for the Earth surface (sphere and cube meshes): night-side city lights
  * and ocean gloss, driven by uniforms owned by Geometry.
  */
 export type SurfaceUniforms = {
-    uSunDirView: { value: any };
+    uSunDirView: { value: Vector3 };
     uSurfaceFx: { value: number };
     uVitality: { value: number };
     uFlash: { value: number };
-    uColorMatrix: { value: any };
-    uColorOffset: { value: any };
+    uColorMatrix: { value: Matrix3 };
+    uColorOffset: { value: Vector3 };
 };
 
 export const COLOR_GRADE_GLSL = `

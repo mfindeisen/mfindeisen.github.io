@@ -277,7 +277,10 @@
         .gallery-photo-item {
             position: relative;
             aspect-ratio: 1;
+            padding: 0;
             overflow: hidden;
+            font: inherit;
+            text-align: left;
             cursor: pointer;
             background: var(--surface-1);
             border: 1px solid var(--panel-border);
@@ -311,7 +314,8 @@
             transition: opacity var(--transition-fast);
         }
 
-        .gallery-photo-item:hover .gallery-photo-overlay {
+        .gallery-photo-item:hover .gallery-photo-overlay,
+        .gallery-photo-item:focus-visible .gallery-photo-overlay {
             opacity: 1;
         }
 

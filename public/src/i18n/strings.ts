@@ -1,18 +1,14 @@
-import type { Locale } from './i18n.js';
-
 export type Dict = { [key: string]: string | Dict };
 
 export const uiStrings: Dict = {
     places: {
         myPlaces: 'My Places',
-        placesToVisit: 'Places to Visit',
         toggleList: 'Toggle places list',
         openGallery: 'Browse all photos',
         visitDate: 'Visit Date: {date}',
         viewAllOne: 'View All {count} Photo',
         viewAllMany: 'View All {count} Photos',
         showAll: 'Show all photos',
-        photoAlt: '{name} photo',
         photoAltN: '{name} photo {n}',
         typeHistoric: 'Historic Site',
         typeVacation: 'Vacation',
@@ -41,6 +37,8 @@ export const uiStrings: Dict = {
     },
     app: {
         webglMissing: 'The interactive 3D Earth needs WebGL, which is not available in this browser.',
+        mapLoading: 'Loading the map...',
+        mapUnavailable: 'The map could not be loaded, so here is the portfolio.',
     },
     eggs: {
         astronaut: 'Astronaut speed boost!',
@@ -71,78 +69,8 @@ export const uiStrings: Dict = {
     },
 };
 
-const en: Dict = {
-    portfolio: {
-        lang: 'Language',
-        toc: 'Contents',
-        aboutNav: 'About Me',
-        skillsNav: 'Skills',
-        experienceNav: 'Experience',
-        educationNav: 'Education',
-        interestsNav: 'Interests',
-        close: 'Close portfolio',
-        subtitle: 'Full Stack Developer · WebGL, Geospatial & Research Data · Based in Germany',
-        aboutTitle: 'About Me',
-        aboutP1:
-            'I build interactive web applications where data, maps and 3D come together: WebGL viewers, geospatial interfaces and the maintainable backends behind them.',
-        aboutP2:
-            'Before moving into software engineering, I spent years as an archaeologist on excavations across West Asia and Europe, where I designed the research databases and digital tools those projects relied on. That background still shapes how I work: careful with sensitive data, at home in complex, intercultural teams, and curious about the structures hidden beneath the surface.',
-        skillsTitle: 'Skills',
-        skillFrontend: 'Frontend & 3D',
-        skillGeo: 'Geospatial',
-        skillBackend: 'Backend & Data',
-        skillOps: 'Process & Operations',
-        experienceTitle: 'Experience',
-        job1Title: 'System Engineer',
-        job1Company: 'ESCRIBA AG · Apr 2021 – Present · Berlin / Wuppertal (Remote), Germany',
-        job1Body: `<ul>
-<li>Architect, develop, and maintain custom enterprise applications across the full lifecycle—from requirements analysis and technical design through deployment and production support</li>
-<li>Develop backend logic in Java and frontend features in JavaScript/TypeScript, extensively customizing and extending the AgileApps/ECAP low-code platform</li>
-<li>Analyse and integrate complex third-party APIs (REST, JSON, XML) and SAP system interfaces</li>
-<li>Model and automate complex business workflows with UML &amp; BPMN 2.0, translating stakeholder requirements into maintainable technical solutions</li>
-<li>Configure Apache Tomcat servers and troubleshoot issues across frontend, backend, SQL databases, and server infrastructure</li>
-</ul>`,
-        job2Title: 'Graduate Student Assistant (Web Developer & Repository Architect)',
-        job2Company: 'Topoi Excellence Cluster · Dec 2016 – Dec 2018 · Berlin, Germany',
-        job2Body: `<ul>
-<li>Designed, developed, and maintained a research data repository for archaeological and spatial datasets using Python, Django, JavaScript, CSS, and Shell scripting</li>
-<li>Built interfaces for searching, filtering, navigating, and managing heterogeneous research data, focusing on database integrity and long-term preservation</li>
-<li>Supported digital humanities initiatives by translating specialized academic requirements into custom technical workflows</li>
-</ul>`,
-        job3Title: 'Graduate Student Assistant (Surveyor & Data Specialist)',
-        job3Company:
-            'University of Tübingen / Freie Universität Berlin / German Archaeological Institute · 2012 – 2019 · West Asia & Europe',
-        job3Body: `Worked on international archaeological projects in Iraqi Kurdistan, Iran, Jordan, and Saudi Arabia, and on contemporary archaeology excavations in Germany.
-<ul>
-<li>Conducted systematic field surveys, GIS-based mapping, and spatial data collection in challenging environments (including the Eastern Ḫabur Archaeological Survey in Duhok, Iraqi Kurdistan, and the Jiroft Survey in Kerman, Iran)</li>
-<li>Excavated and documented sites of the National Socialist era in Berlin (forced-labour camps at Tempelhofer Feld and investigations at the former Kaiser Wilhelm Institute for Anthropology, Human Heredity, and Eugenics), applying strict standards for historically and ethically sensitive data</li>
-<li>Designed and managed research databases and built custom tools (Python, Django, JavaScript, QGIS/ArcGIS) for spatial data processing and visualisation</li>
-<li>Combined cultural heritage expertise with technical development to support interdisciplinary, international research teams</li>
-</ul>`,
-        educationTitle: 'Education',
-        edu1Title: "History and Cultures of Ancient Western Asia (Master's Programme)",
-        edu1Company:
-            'Freie Universität Berlin · 2017 – 2021 · Coursework completed; moved into software engineering in 2021',
-        edu1Body: `<ul>
-<li><strong>Spatial &amp; computational methods:</strong> remote sensing and digital image processing, quantitative landscape modelling with R, GIS cartography and terrain analysis, AutoCAD</li>
-<li><strong>Social and political archaeology:</strong> inequality in early complex societies, imperialism and ideology</li>
-</ul>`,
-        edu2Title: 'Studies in Ancient Civilisations (Bachelor of Arts)',
-        edu2Company:
-            'Freie Universität Berlin · 2015 · Concentration: Ancient Near Eastern Archaeology',
-        edu2Body: `Foundational studies in Ancient Western Asian archaeology, material culture, and field methods.
-<p class="experience-note">
-<strong>Bachelor thesis ("Open Access und Open Data in der Archäologie"):</strong>
-Explored Semantic Web technologies (Linked Open Data, JSON-LD, RDF, XML) for archaeological research and developed a conceptual WebGIS for the excavations of National Socialist forced-labour camps at Tempelhofer Feld. The work was cited in Reinhard Bernbeck's <em>"Materielle Spuren des nationalsozialistischen Terrors: Zu einer Archäologie der Zeitgeschichte"</em>.
-</p>`,
-        interestsTitle: 'Interests & Side Projects',
-        interestsP1:
-            'Outside of work I build experimental 3D visualisations, explore geospatial data, contribute to open source, and keep learning new interactive web technologies. When away from the terminal, I enjoy indie game development (Godot, pixel art), linocut printmaking, and playing blues and jazz guitar.',
-        interestsP2: `<strong>Personal research &amp; reading:</strong> theories of power, post-colonial thought, and the history, languages (Kurmanji, Sorani, Persian), culture, and geopolitics of Kurdistan and West Asia.`,
-    },
-};
-
-const de: Dict = {
+/** German texts of the overlays. The English ones are the content of index.html. */
+export const germanStrings: Dict = {
     portfolio: {
         lang: 'Sprache',
         toc: 'Inhalt',
@@ -211,6 +139,42 @@ Untersuchung von Semantic-Web-Technologien (Linked Open Data, JSON-LD, RDF, XML)
             'Neben der Arbeit baue ich experimentelle 3D-Visualisierungen, erkunde Geodaten, trage zu Open Source bei und lerne weiter neue interaktive Webtechnologien. Abseits des Terminals: Indie-Game-Entwicklung (Godot, Pixel Art), Linolschnitt und Blues- sowie Jazzgitarre.',
         interestsP2: `<strong>Persönliche Forschung &amp; Lektüre:</strong> Theorien der Macht, postkoloniales Denken sowie Geschichte, Sprachen (Kurmandschi, Sorani, Persisch), Kultur und Geopolitik Kurdistans und Westasiens.`,
     },
+    showcase: {
+        toc: 'Inhalt',
+        lang: 'Sprache',
+        close: 'Showcase schließen',
+        moreNav: 'Weitere Projekte',
+        selfNav: 'Diese Website',
+        overviewTitle: 'Toolset für Reflectance Transformation Imaging (RTI)',
+        overviewText:
+            'Ein Open-Source-Toolset für Reflectance Transformation Imaging, ein Verfahren, mit dem im Kulturerbe feinste Oberflächendetails erfasst und sichtbar gemacht werden. Es deckt den gesamten Ablauf ab, von der Aufbereitung der Rohaufnahmen bis zur interaktiven Darstellung im Browser. Die vier folgenden Werkzeuge bilden das Toolset, danach kommen weitere Projekte.',
+        viewerSub: 'WebGL-Viewer · Vue · Three.js',
+        viewerVideo: 'Kreisende Lichtquelle macht Oberflächendetails im modernRtiViewer sichtbar',
+        viewerText:
+            'Ein moderner, WebGL-basierter Viewer für RTI-Daten. Er zeigt Bildpyramiden-Ordner, gekachelte pyramidale TIFFs (Cloud Optimized GeoTIFF / COG) und Neural-RTI-Decoder direkt im Browser an, mit Zoom, interaktiver Beleuchtung und Annotationen.',
+        dbSub: 'Datenbank & Weboberfläche',
+        dbImage: 'rtiDb-Galerie mit einer Liste von RTI-Datensätzen',
+        dbText:
+            'Datenbank und Weboberfläche zum Katalogisieren, Hochladen und Verwalten von RTI-Datensätzen und Dateien, mit eingebettetem modernRtiViewer, rollenbasiertem Zugriff und wissenschaftlichen Annotationen.',
+        prepSub: 'Kommandozeilenwerkzeug · Go',
+        prepText:
+            'Ein schnelles Kommandozeilenwerkzeug, das PTM-, HSH- und Standardbilder in hierarchische Bildpyramiden-Ordner oder gekachelte pyramidale TIFFs (COG) für die Darstellung im Web umwandelt.',
+        neuralSub: 'Experimentelle ML-Pipeline · PyTorch',
+        neuralText:
+            'Eine experimentelle PyTorch-Pipeline zum Trainieren und Auswerten von Neural-RTI-Modellen. Sie komprimiert räumliche Reflexionsdaten in latente 4-Kanal-Karten und kompakte MLP-Decoder.',
+        moreTitle: 'Weitere Projekte',
+        moreText:
+            'Eigenständige Projekte neben dem RTI-Toolset: Offline-First-Datenerfassung im Feld, eine plattformübergreifende Karten-App und diese Website.',
+        hsSub: 'Offline-First-Plattform für Felddaten · Vue 3 · Node.js · CouchDB',
+        hsText:
+            'Eine Open-Source-Low-Code-Plattform zur Datenerfassung nach dem Offline-First-Prinzip, entwickelt für humanitäre Einsätze in Gebieten mit schwacher Infrastruktur. Sie bietet bidirektionale CouchDB/PouchDB-Synchronisierung, Konfliktlösung, clientseitige Verschlüsselung sensibler Felddaten und mehrsprachige LTR/RTL-Oberflächen.',
+        khSub: 'Plattformübergreifende Karten- & Event-App · Kotlin Multiplatform · OpenStreetMap',
+        khText:
+            'Eine Kotlin-Multiplatform-App zum Entdecken und Kartieren kurdischer Kulturveranstaltungen auf Android, iOS und Desktop. Sie bietet interaktive OpenStreetMap-Karten mit dunklen Kartenstilen, GPS- und Standortfilter, eine Material-3-Oberfläche und ein Ktor-Backend mit SQLite und Admin-CMS.',
+        selfTitle: 'Diese Website',
+        selfHeading: 'Interaktives Erd-Portfolio',
+        selfImage: 'Startbildschirm des Portfolios mit der rotierenden 3D-Erde',
+        selfText:
+            'Diese Website: Beim Scrollen verwandelt sich ein 3D-Globus in eine flache Karte und geht nahtlos in eine Vektorkarte über, die nach Erbil fliegt, mit Orten, Fotogalerien und 360°-Panoramen.',
+    },
 };
-
-export const portfolioStrings: Record<Locale, Dict> = { en, de };

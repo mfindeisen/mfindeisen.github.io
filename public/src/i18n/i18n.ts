@@ -1,4 +1,4 @@
-import { portfolioStrings, uiStrings, type Dict } from './strings.js';
+import { germanStrings, uiStrings, type Dict } from './strings.js';
 
 export type Locale = 'en' | 'de';
 
@@ -6,7 +6,10 @@ const STORAGE_KEY = 'portfolio-locale';
 const DEFAULT_LOCALE: Locale = 'en';
 
 let currentLocale: Locale = DEFAULT_LOCALE;
-let scope: HTMLElement | null = null;
+let scopes: HTMLElement[] = [];
+
+/** English texts as written in index.html, kept so the page can switch back to them */
+const originals = new Map<string, string>();
 
 export function isLocale(value: unknown): value is Locale {
     return value === 'en' || value === 'de';
@@ -40,29 +43,38 @@ function format(value: string, params?: Record<string, string | number>): string
     return value;
 }
 
-/** UI strings outside the portfolio; English only. */
+/** UI strings outside the overlays; English only. */
 export function t(key: string, params?: Record<string, string | number>): string {
     return format(lookup(uiStrings, key) ?? key, params);
 }
 
-function portfolioText(key: string): string {
-    return lookup(portfolioStrings[currentLocale], key) ?? lookup(portfolioStrings[DEFAULT_LOCALE], key) ?? key;
+type Binding = {
+    attribute: string;
+    read: (el: HTMLElement) => string;
+    write: (el: HTMLElement, value: string) => void;
+};
+
+/** Which part of an element a data-i18n* attribute translates */
+const BINDINGS: Binding[] = [
+    { attribute: 'data-i18n', read: (el) => el.textContent ?? '', write: (el, value) => { el.textContent = value; } },
+    { attribute: 'data-i18n-html', read: (el) => el.innerHTML, write: (el, value) => { el.innerHTML = value; } },
+    { attribute: 'data-i18n-aria', read: (el) => el.getAttribute('aria-label') ?? '', write: (el, value) => el.setAttribute('aria-label', value) },
+    { attribute: 'data-i18n-alt', read: (el) => el.getAttribute('alt') ?? '', write: (el, value) => el.setAttribute('alt', value) }
+];
+
+function forEachBinding(root: HTMLElement, visit: (el: HTMLElement, binding: Binding, key: string) => void): void {
+    for (const binding of BINDINGS) {
+        root.querySelectorAll<HTMLElement>(`[${binding.attribute}]`).forEach((el) => {
+            const key = el.getAttribute(binding.attribute);
+            if (key) visit(el, binding, key);
+        });
+    }
 }
 
 function applyTranslations(root: HTMLElement): void {
-    root.querySelectorAll<HTMLElement>('[data-i18n]').forEach((el) => {
-        const key = el.dataset.i18n;
-        if (key) el.textContent = portfolioText(key);
-    });
-
-    root.querySelectorAll<HTMLElement>('[data-i18n-html]').forEach((el) => {
-        const key = el.dataset.i18nHtml;
-        if (key) el.innerHTML = portfolioText(key);
-    });
-
-    root.querySelectorAll<HTMLElement>('[data-i18n-aria]').forEach((el) => {
-        const key = el.dataset.i18nAria;
-        if (key) el.setAttribute('aria-label', portfolioText(key));
+    forEachBinding(root, (el, { write }, key) => {
+        const original = originals.get(key) ?? '';
+        write(el, currentLocale === 'de' ? lookup(germanStrings, key) ?? original : original);
     });
 }
 
@@ -75,10 +87,11 @@ function syncSwitcher(root: HTMLElement): void {
 }
 
 function render(): void {
-    if (!scope) return;
-    scope.lang = currentLocale;
-    applyTranslations(scope);
-    syncSwitcher(scope);
+    for (const scope of scopes) {
+        scope.lang = currentLocale;
+        applyTranslations(scope);
+        syncSwitcher(scope);
+    }
 }
 
 export function setLocale(locale: Locale): void {
@@ -92,17 +105,20 @@ export function setLocale(locale: Locale): void {
     render();
 }
 
-/** Makes `root` (the portfolio overlay) bilingual; the rest of the page stays English. */
-export function initPortfolioI18n(root: HTMLElement | null): void {
-    if (!root) return;
-    scope = root;
+/** Makes the portfolio and showcase overlays bilingual; the rest of the page stays English. */
+export function initOverlayI18n(roots: (HTMLElement | null)[]): void {
+    scopes = roots.filter((root) => root !== null);
+    for (const root of scopes) {
+        forEachBinding(root, (el, { read }, key) => originals.set(key, read(el)));
+
+        root.querySelectorAll<HTMLElement>('[data-locale-option]').forEach((btn) => {
+            btn.addEventListener('click', () => {
+                const next = btn.dataset.localeOption;
+                if (isLocale(next)) setLocale(next);
+            });
+        });
+    }
+
     currentLocale = detectLocale();
     render();
-
-    root.querySelectorAll<HTMLElement>('[data-locale-option]').forEach((btn) => {
-        btn.addEventListener('click', () => {
-            const next = btn.dataset.localeOption;
-            if (isLocale(next)) setLocale(next);
-        });
-    });
 }

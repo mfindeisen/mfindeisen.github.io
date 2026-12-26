@@ -1,5 +1,6 @@
+import * as THREE from 'three';
 import { MathUtils } from '../utils/MathUtils.js';
-import { MAP_START_ZOOM, mapHandoffProgress } from '../map/MapManager.js';
+import { MAP_START_ZOOM, mapHandoffProgress } from '../map/handoff.js';
 import { COLOR_GRADE_APPLY_GLSL, NIGHT_EMISSIVE, OCEAN_GLOSS_GLSL, SURFACE_UNIFORMS_GLSL, type SurfaceUniforms, nightLightsGlsl } from './SurfaceShader.js';
 
 /**
@@ -50,21 +51,19 @@ const FACES: { name: FaceName; n: number[]; u: number[]; v: number[] }[] = [
 ];
 
 export class CubeUnfold {
-    THREE: any;
-    scene: any;
+    scene: THREE.Scene;
     style: CubeStyle;
     stages: { cubeEnd: number; unfoldEnd: number; fadeEnd: number };
-    mesh: any;
-    material: any;
+    mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>;
+    material: THREE.MeshStandardMaterial;
     cubePositions: Float32Array;
     spherePositions: Float32Array;
     directions: Float32Array;
     faceIndex: Uint8Array;
     vertsPerFace: number;
 
-    constructor(scene: any, THREE: any, earthTexture: any, style: CubeStyle, nightTexture: any, surfaceUniforms: SurfaceUniforms) {
+    constructor(scene: THREE.Scene, earthTexture: THREE.Texture | null, style: CubeStyle, nightTexture: THREE.Texture | null, surfaceUniforms: SurfaceUniforms) {
         this.scene = scene;
-        this.THREE = THREE;
         this.style = style;
         this.stages = STAGES[style];
         this.vertsPerFace = (SEGMENTS + 1) * (SEGMENTS + 1);
@@ -86,7 +85,6 @@ export class CubeUnfold {
     }
 
     buildGeometry() {
-        const THREE = this.THREE;
         const total = this.vertsPerFace * FACES.length;
         const uvs = new Float32Array(total * 2);
         const indices: number[] = [];
@@ -130,8 +128,8 @@ export class CubeUnfold {
         geometry.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
         geometry.setAttribute('aDir', new THREE.BufferAttribute(this.directions, 3));
         geometry.setIndex(indices);
-        geometry.computeBoundingSphere();
-        geometry.boundingSphere.radius = HALF * 8;
+        // The unfolded net reaches far beyond the sphere the geometry starts as
+        geometry.boundingSphere = new THREE.Sphere(new THREE.Vector3(), HALF * 8);
         return geometry;
     }
 
@@ -142,8 +140,7 @@ export class CubeUnfold {
      * mipmap seam at the antimeridian. Only the gradients are selected, never the
      * coordinate, so neighbouring pixels picking different candidates can't blow up mips.
      */
-    buildMaterial(earthTexture: any, nightTexture: any, surfaceUniforms: SurfaceUniforms) {
-        const THREE = this.THREE;
+    buildMaterial(earthTexture: THREE.Texture | null, nightTexture: THREE.Texture | null, surfaceUniforms: SurfaceUniforms) {
         const material = new THREE.MeshStandardMaterial({
             map: earthTexture,
             emissiveMap: nightTexture,
@@ -154,7 +151,7 @@ export class CubeUnfold {
             transparent: this.style === 'cube-fade'
         });
 
-        material.onBeforeCompile = (shader: any) => {
+        material.onBeforeCompile = (shader) => {
             Object.assign(shader.uniforms, surfaceUniforms);
             shader.vertexShader = shader.vertexShader
                 .replace('#include <common>', '#include <common>\nattribute vec3 aDir;\nvarying vec3 vDir;')
@@ -199,7 +196,7 @@ export class CubeUnfold {
      * Camera distance at which the front face shows the same longitude span as the map at
      * its start zoom. The front face is a gnomonic projection, so x = HALF * tan(lng).
      */
-    mapMatchDistance(camera: any) {
+    mapMatchDistance(camera: THREE.PerspectiveCamera) {
         const lngSpan = (360 * window.innerWidth) / (MAP_TILE_SIZE * Math.pow(2, MAP_START_ZOOM));
         const halfWidth = HALF * Math.tan((lngSpan / 2) * Math.PI / 180);
         const halfFov = (camera.fov / 2) * Math.PI / 180;
@@ -210,7 +207,7 @@ export class CubeUnfold {
      * Gentle dolly while the cube forms and unfolds, then an exponential zoom (constant
      * perceived speed) into the net until it lines up with the map.
      */
-    cameraZ(progress: number, camera: any) {
+    cameraZ(progress: number, camera: THREE.PerspectiveCamera) {
         const { unfoldEnd } = this.stages;
         if (progress <= unfoldEnd) {
             return CAMERA_START_Z - progress * CAMERA_UNFOLD_DOLLY;
@@ -222,7 +219,6 @@ export class CubeUnfold {
     }
 
     hinge(pivot: number[], axis: 'x' | 'y', angle: number) {
-        const THREE = this.THREE;
         const toOrigin = new THREE.Matrix4().makeTranslation(-pivot[0], -pivot[1], -pivot[2]);
         const rotate = axis === 'x'
             ? new THREE.Matrix4().makeRotationX(angle)
@@ -236,14 +232,13 @@ export class CubeUnfold {
      * top/bottom hinge off the front, and the back face hinges off the right face.
      */
     faceMatrices(unfold: number) {
-        const THREE = this.THREE;
         const h = HALF;
         const quarter = Math.PI / 2;
         const sides = MathUtils.clamp(unfold / 0.75, 0, 1) * quarter;
         const backAngle = MathUtils.clamp((unfold - 0.35) / 0.65, 0, 1) * quarter;
 
         const right = this.hinge([h, 0, h], 'y', -sides);
-        const matrices: Record<FaceName, any> = {
+        const matrices: Record<FaceName, THREE.Matrix4> = {
             front: new THREE.Matrix4(),
             right,
             back: right.clone().multiply(this.hinge([h, 0, -h], 'y', -backAngle)),
@@ -281,7 +276,6 @@ export class CubeUnfold {
                 nrm[o] /= len; nrm[o + 1] /= len; nrm[o + 2] /= len;
             }
         } else {
-            const THREE = this.THREE;
             const matrices = this.faceMatrices(unfold);
             const faceNormals = FACES.map(face =>
                 new THREE.Vector3(face.n[0], face.n[1], face.n[2]).transformDirection(matrices[face.name])

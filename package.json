@@ -9,6 +9,8 @@
     "build": "vite build",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p .",
+    "lint": "oxlint --deny-warnings",
+    "test": "vite build && playwright test",
     "build:sky": "node scripts/build-sky.mjs",
     "build:photos": "node scripts/build-photos.mjs",
     "build:corona": "python3 scripts/build-corona-tiles.py"
@@ -23,19 +25,20 @@
   "author": "Matthias Findeisen",
   "license": "GPL-3.0-or-later",
   "dependencies": {
-    "@fontsource-variable/outfit": "^5.3.0",
-    "@photo-sphere-viewer/core": "^5.14.0",
+    "@fontsource-variable/outfit": "^5.3.1",
+    "@photo-sphere-viewer/core": "^5.15.1",
     "heroicons": "^2.2.0",
-    "maplibre-gl": "^4.7.1",
-    "three": "^0.158.0"
+    "maplibre-gl": "^5.24.2",
+    "three": "^0.185.1"
   },
   "devDependencies": {
-    "@tailwindcss/vite": "^4.3.2",
-    "@types/three": "^0.158.3",
-    "piexifjs": "^1.0.6",
-    "sharp": "^0.34.3",
-    "tailwindcss": "^4.3.2",
-    "typescript": "^7.0.2",
-    "vite": "^7.1.5"
+    "@playwright/test": "^1.66.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/three": "^0.185.4",
+    "oxlint": "^1.99.0",
+    "sharp": "^0.35.6",
+    "tailwindcss": "^4.3.5",
+    "typescript": "^7.1.2",
+    "vite": "^7.3.8"
   }
 }

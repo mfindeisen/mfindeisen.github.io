@@ -1,3 +1,5 @@
+import { trapFocus } from '../utils/focus.js';
+import { MathUtils } from '../utils/MathUtils.js';
 import { prefersReducedMotion } from '../utils/motion.js';
 
 /**
@@ -9,6 +11,13 @@ import { prefersReducedMotion } from '../utils/motion.js';
 export type Phase = 'globe' | 'flying' | 'map' | 'returning';
 export type OverlayName = 'none' | 'portfolio' | 'showcase';
 export type ScrollLockReason = 'journey' | 'overlay';
+
+interface PlacesView {
+    setListVisible(visible: boolean): void;
+}
+
+// Where scroll keys, Space and Enter keep working while the page itself is locked
+const KEYBOARD_AREAS = 'button, a, [role="button"], [role="slider"], [role="dialog"], .places-list, .maplibregl-canvas';
 
 /**
  * UIManager - Owns the UI state and derives the visibility of all chrome from it in syncUI()
@@ -25,10 +34,10 @@ export class UIManager {
     scrollLocks = new Set<ScrollLockReason>();
     scrollPosition: number;
     preventScrollKeys: ((e: KeyboardEvent) => void) | null;
-    placesManager: any;
+    placesManager: PlacesView | null = null;
     focusBeforeOverlay: HTMLElement | null = null;
 
-    constructor(placesManager: any = null) {
+    constructor() {
         this.elements = {
             container: document.getElementById('canvas-container'),
             mapContainer: document.getElementById('map-container'),
@@ -54,7 +63,6 @@ export class UIManager {
         this.autoScrollAnimation = null;
         this.scrollPosition = 0;
         this.preventScrollKeys = null;
-        this.placesManager = placesManager;
     }
 
     setupOverlayListeners() {
@@ -90,7 +98,7 @@ export class UIManager {
                 e.preventDefault();
                 this.setActiveOverlay('none');
             } else if (e.key === 'Tab') {
-                this.trapFocus(overlay, e);
+                trapFocus(overlay, e);
             }
         });
     }
@@ -216,30 +224,8 @@ export class UIManager {
         return this.overlay === 'none' ? null : this.getElement(`${this.overlay}Overlay`);
     }
 
-    trapFocus(container: HTMLElement, e: KeyboardEvent) {
-        const focusable = Array.from(container.querySelectorAll<HTMLElement>(
-            'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'
-        ));
-        if (focusable.length === 0) return;
-
-        const first = focusable[0];
-        const last = focusable[focusable.length - 1];
-        const active = document.activeElement;
-
-        if (!container.contains(active)) {
-            e.preventDefault();
-            first.focus();
-        } else if (e.shiftKey && active === first) {
-            e.preventDefault();
-            last.focus();
-        } else if (!e.shiftKey && active === last) {
-            e.preventDefault();
-            first.focus();
-        }
-    }
-
     // Element getters
-    getElement(name) {
+    getElement(name: string) {
         return this.elements[name];
     }
 
@@ -281,7 +267,10 @@ export class UIManager {
         this.setVisible('backToBeginningBtn', mapChrome);
         this.setVisible('coronaToggle', mapChrome);
 
-        this.placesManager?.setPlacesListVisibility(onMap);
+        this.placesManager?.setListVisible(onMap);
+
+        // The map is always in the page, so keep it out of reach until it is the active view
+        if (this.elements.mapContainer) this.elements.mapContainer.inert = !onMap;
     }
 
     setVisible(elementName: string, visible: boolean) {
@@ -290,13 +279,13 @@ export class UIManager {
     }
 
     // Set places manager reference
-    setPlacesManager(placesManager) {
+    setPlacesManager(placesManager: PlacesView) {
         this.placesManager = placesManager;
         this.syncUI();
     }
 
     // UI visibility controls
-    showElement(elementName, className = 'visible') {
+    showElement(elementName: string, className = 'visible') {
         const element = this.elements[elementName];
         if (element) {
             element.classList.add(className);
@@ -308,7 +297,7 @@ export class UIManager {
         }
     }
 
-    hideElement(elementName, className = 'hidden') {
+    hideElement(elementName: string, className = 'hidden') {
         const element = this.elements[elementName];
         if (element) {
             element.classList.add(className);
@@ -339,9 +328,8 @@ export class UIManager {
         document.body.style.overflow = 'hidden';
         
         this.preventScrollKeys = (e) => {
-            // Keyboard scrolling and button activation must keep working inside the open overlay
-            if (e.target instanceof Element && e.target.closest('.portfolio-content')) return;
-            if ([32, 33, 34, 35, 36, 37, 38, 39, 40].includes(e.keyCode)) {
+            if (e.target instanceof Element && e.target.closest(KEYBOARD_AREAS)) return;
+            if ([' ', 'PageUp', 'PageDown', 'End', 'Home', 'ArrowLeft', 'ArrowUp', 'ArrowRight', 'ArrowDown'].includes(e.key)) {
                 e.preventDefault();
             }
         };
@@ -381,7 +369,7 @@ export class UIManager {
         const duration = prefersReducedMotion() ? 0 : 12000;
         const startTime = Date.now();
         const startScroll = window.pageYOffset;
-         const progressFill = document.querySelector('.progress-fill') as HTMLDivElement;
+        const progressFill = document.querySelector('.progress-fill') as HTMLDivElement;
         
         const animateScroll = () => {
             const elapsed = Date.now() - startTime;
@@ -391,7 +379,7 @@ export class UIManager {
                 progressFill.style.width = `${progress * 100}%`;
             }
             
-            const easeProgress = this.easeInOutQuart(progress);
+            const easeProgress = MathUtils.easeInOutQuart(progress);
             const currentScroll = startScroll + (maxScroll - startScroll) * easeProgress;
             
             window.scrollTo(0, currentScroll);
@@ -430,6 +418,7 @@ export class UIManager {
         if (previousOverlay) {
             this.hideElement(`${this.overlay}Overlay`);
             previousOverlay.setAttribute('aria-hidden', 'true');
+            this.playVideos(previousOverlay, false);
         } else {
             this.focusBeforeOverlay = document.activeElement as HTMLElement | null;
         }
@@ -453,6 +442,7 @@ export class UIManager {
             if (overlay) {
                 this.showElement(`${overlayName}Overlay`);
                 overlay.setAttribute('aria-hidden', 'false');
+                this.playVideos(overlay, true);
                 const content = overlay.querySelector('.portfolio-content');
                 if (content) {
                     content.scrollTop = 0;
@@ -466,17 +456,15 @@ export class UIManager {
         this.syncUI();
     }
 
-    // Utility functions
-    easeInOutQuart(t) {
-        return t < 0.5 ? 8 * t * t * t * t : 1 - Math.pow(-2 * t + 2, 4) / 2;
-    }
-
-    // Cleanup
-    destroy() {
-        this.stopAutoScroll();
-
-        if (this.preventScrollKeys) {
-            document.removeEventListener('keydown', this.preventScrollKeys);
-        }
+    /**
+     * Showcase videos only load and run while they can be seen. With reduced motion the visitor starts them.
+     */
+    private playVideos(overlay: HTMLElement, play: boolean) {
+        overlay.querySelectorAll('video').forEach(video => {
+            if (!play) video.pause();
+            else if (prefersReducedMotion()) video.controls = true;
+            // Browsers may refuse to play, the poster image stays visible then
+            else video.play().catch(() => {});
+        });
     }
 }

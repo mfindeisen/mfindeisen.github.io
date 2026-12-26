@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+import { isSmallOrTouchScreen } from '../utils/device.js';
 import { prefersReducedMotion } from '../utils/motion.js';
 
 /**
@@ -20,6 +22,12 @@ const PARALLAX_STARS = 1.5;
 // How quickly the layers follow the mouse (1/s)
 const PARALLAX_FOLLOW = 3;
 
+// The full panorama is 2 MB and wider than many phone GPUs allow
+const MILKY_WAY_TEXTURE = isSmallOrTouchScreen() ? 'textures/sky/milkyway-3072.webp' : 'textures/sky/milkyway.webp';
+const MILKY_WAY_INTENSITY = 0.45;
+// How quickly the Milky Way appears once it has loaded (1/s)
+const MILKY_WAY_FADE = 2.5;
+
 // J2000 galactic to equatorial rotation (transpose of the IAU equatorial to galactic matrix)
 const GALACTIC_TO_EQUATORIAL = [
     [-0.0548755604, 0.4941094279, -0.8676661490],
@@ -36,21 +44,22 @@ const SKY_VERTEX_PROJECTION = `
 `;
 
 export class Starfield {
-    scene: any;
-    THREE: any;
-    sky: any;
-    milkyWay: any;
-    stars: any;
-    starMaterial: any;
-    orientation: any;
+    scene: THREE.Scene;
+    sky: THREE.Group;
+    milkyWay: THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> | null;
+    stars: THREE.Points<THREE.BufferGeometry, THREE.ShaderMaterial> | null;
+    starMaterial: THREE.ShaderMaterial | null;
+    orientation: THREE.Quaternion;
+    /** Separate from the default manager, so the loader only waits for the Earth itself */
+    loadingManager = new THREE.LoadingManager();
+    milkyWayLoaded = false;
     pointer: { x: number; y: number };
     parallax: { x: number; y: number };
     lastUpdate: number;
     onPointerMove: (event: PointerEvent) => void;
 
-    constructor(scene: any, THREE: any) {
+    constructor(scene: THREE.Scene) {
         this.scene = scene;
-        this.THREE = THREE;
         this.milkyWay = null;
         this.stars = null;
         this.starMaterial = null;
@@ -79,12 +88,11 @@ export class Starfield {
         const b = latitude * Math.PI / 180;
         const g = [Math.cos(b) * Math.cos(l), Math.cos(b) * Math.sin(l), Math.sin(b)];
         const [x, y, z] = GALACTIC_TO_EQUATORIAL.map(row => row[0] * g[0] + row[1] * g[1] + row[2] * g[2]);
-        return new this.THREE.Vector3(x, z, -y);
+        return new THREE.Vector3(x, z, -y);
     }
 
     /** Rotation that puts the configured galactic position in front of the camera with the band at BAND_TILT */
     viewOrientation() {
-        const THREE = this.THREE;
         const target = this.galacticDirection(VIEW_GALACTIC_LONGITUDE, VIEW_GALACTIC_LATITUDE);
         const pole = this.galacticDirection(0, 90);
         const up = pole.sub(target.clone().multiplyScalar(pole.dot(target))).normalize();
@@ -99,8 +107,7 @@ export class Starfield {
     }
 
     createMilkyWay() {
-        const THREE = this.THREE;
-        const texture = new THREE.TextureLoader().load('textures/sky/milkyway.webp');
+        const texture = new THREE.TextureLoader(this.loadingManager).load(MILKY_WAY_TEXTURE, () => { this.milkyWayLoaded = true; });
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.wrapS = THREE.RepeatWrapping;
         // The view (nearly) always magnifies the map, and mipmaps would show a seam where the RA lookup wraps
@@ -111,7 +118,7 @@ export class Starfield {
         const material = new THREE.ShaderMaterial({
             uniforms: {
                 uMap: { value: texture },
-                uIntensity: { value: 0.45 },
+                uIntensity: { value: 0 },
                 // Pulls the photograph's sky background (residual airglow) down to black
                 uBlackPoint: { value: 0.005 }
             },
@@ -157,11 +164,11 @@ export class Starfield {
     }
 
     loadStars() {
-        const loader = new this.THREE.FileLoader();
+        const loader = new THREE.FileLoader(this.loadingManager);
         loader.setResponseType('arraybuffer');
         loader.load(
             'textures/sky/stars.bin',
-            (buffer: ArrayBuffer) => this.createStars(buffer),
+            (data) => this.createStars(data as ArrayBuffer),
             undefined,
             (error: unknown) => console.error('Failed to load star catalogue', error)
         );
@@ -171,7 +178,6 @@ export class Starfield {
      * Layout (see scripts/build-sky.mjs): uint32 count | int16[3n] direction | uint8[n] (V + 2) * 20 | uint8[3n] linear RGB
      */
     createStars(buffer: ArrayBuffer) {
-        const THREE = this.THREE;
         const count = new Uint32Array(buffer, 0, 1)[0];
         const directions = new Int16Array(buffer, 4, count * 3);
         const encodedMags = new Uint8Array(buffer, 4 + count * 6, count);
@@ -289,6 +295,11 @@ export class Starfield {
         this.applyParallax(this.milkyWay, PARALLAX_MILKY_WAY);
         this.applyParallax(this.stars, PARALLAX_STARS);
 
+        if (this.milkyWay && this.milkyWayLoaded) {
+            const intensity = this.milkyWay.material.uniforms.uIntensity;
+            intensity.value += (MILKY_WAY_INTENSITY - intensity.value) * (1 - Math.exp(-MILKY_WAY_FADE * dt));
+        }
+
         if (this.starMaterial) {
             this.starMaterial.uniforms.uPixelRatio.value = Math.min(window.devicePixelRatio, 2);
             // Wall-clock time keeps the pulse rate independent of the display refresh rate
@@ -297,25 +308,11 @@ export class Starfield {
     }
 
     /** Turns a layer opposite to the mouse, about the screen axes */
-    applyParallax(layer: any, maxDegrees: number) {
+    applyParallax(layer: THREE.Object3D | null, maxDegrees: number) {
         if (!layer) return;
         const amount = maxDegrees * Math.PI / 180;
         layer.rotation.set(this.parallax.y * amount, this.parallax.x * amount, 0, 'YXZ');
         layer.quaternion.multiply(this.orientation);
-    }
-
-    /**
-     * Set starfield visibility
-     */
-    setVisible(visible) {
-        this.sky.visible = visible;
-    }
-
-    /**
-     * Get starfield mesh
-     */
-    getStars() {
-        return this.stars;
     }
 
     /**
@@ -331,7 +328,7 @@ export class Starfield {
         }
         if (this.stars) {
             this.stars.geometry.dispose();
-            this.starMaterial.dispose();
+            this.stars.material.dispose();
         }
         this.milkyWay = null;
         this.stars = null;

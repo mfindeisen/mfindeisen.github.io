@@ -24,6 +24,8 @@ const OUT_DIR = join(process.cwd(), 'public', 'static', 'textures', 'sky');
 const CACHE_DIR = join(tmpdir(), 'sky-build');
 
 const MILKY_WAY_WIDTH = 6144;
+// Phones get a quarter of the pixels; many of their GPUs cap textures at 4096 px
+const MILKY_WAY_SMALL_WIDTH = 3072;
 
 // J2000 equatorial to galactic rotation (IAU 1958 definition, Hipparcos values)
 const EQUATORIAL_TO_GALACTIC = [
@@ -311,11 +313,14 @@ async function writeMilkyWay(buffer, catalog) {
 
     removeCatalogStars(pixels, width, height, catalog);
 
-    const file = join(OUT_DIR, 'milkyway.webp');
-    await sharp(pixels, { raw: { width, height, channels: 3 } })
-        .webp({ quality: 62, effort: 6 })
-        .toFile(file);
-    console.log(`Wrote ${file}`);
+    for (const [name, size] of [['milkyway.webp', width], [`milkyway-${MILKY_WAY_SMALL_WIDTH}.webp`, MILKY_WAY_SMALL_WIDTH]]) {
+        const file = join(OUT_DIR, name);
+        await sharp(pixels, { raw: { width, height, channels: 3 } })
+            .resize({ width: size })
+            .webp({ quality: 62, effort: 6 })
+            .toFile(file);
+        console.log(`Wrote ${file}`);
+    }
 }
 
 /**

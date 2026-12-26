@@ -1,11 +1,13 @@
 import '@fontsource-variable/outfit';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import '../style.css';
-import { initPortfolioI18n } from './i18n/i18n.js';
+import { initOverlayI18n } from './i18n/i18n.js';
 import { App } from './core/App.js';
 
 document.addEventListener('DOMContentLoaded', () => {
-    initPortfolioI18n(document.getElementById('portfolio-overlay'));
+    initOverlayI18n([
+        document.getElementById('portfolio-overlay'),
+        document.getElementById('showcase-overlay')
+    ]);
     window.app = new App();
 });
 

@@ -1,3 +1,5 @@
+import { isSmallOrTouchScreen } from './utils/device.js';
+
 export class ScrollController {
     maxScroll: number;
 
@@ -35,7 +37,7 @@ export class ScrollController {
         let progress = Math.min(Math.max(currentScroll / this.maxScroll, 0), 1);
         
         // Mobile-specific adjustments
-        const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
+        const isMobile = isSmallOrTouchScreen();
         if (isMobile) {
             // Boost progress slightly on mobile to compensate for UI bars
             progress = Math.min(progress * 1.08, 1.0);
@@ -59,10 +61,6 @@ export class ScrollController {
         }
         
         return progress;
-    }
-
-    getScrollPosition() {
-        return window.pageYOffset || document.documentElement.scrollTop;
     }
 
     getMaxScroll() {

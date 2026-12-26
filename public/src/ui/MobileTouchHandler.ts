@@ -1,14 +1,12 @@
-export class MobileTouchHandler {
-    app: any;
+import type { App } from '../core/App.js';
+import { isSmallOrTouchScreen } from '../utils/device.js';
 
-    constructor(app: any) {
-        this.app = app;
-    }
+export class MobileTouchHandler {
+    constructor(private app: App) {}
 
     setup() {
         // Only apply mobile touch handling on mobile devices
-        const isMobile = window.innerWidth <= 768 || 'ontouchstart' in window;
-        if (!isMobile) return;
+        if (!isSmallOrTouchScreen()) return;
 
         let touchStartY = 0;
         let touchStartTime = 0;
@@ -34,14 +32,13 @@ export class MobileTouchHandler {
                 }
             }
 
-            const activeOverlay = this.app.uiManager?.overlay;
-            if (activeOverlay && activeOverlay !== 'none') {
+            if (this.app.uiManager.overlay !== 'none') {
                 return;
             }
 
             // Journey/map scroll lock pins the body; pageYOffset stays 0 and would
             // otherwise treat every downward finger swipe as overscroll.
-            if (this.app.uiManager?.isScrollLocked) {
+            if (this.app.uiManager.isScrollLocked) {
                 return;
             }
 
@@ -57,17 +54,17 @@ export class MobileTouchHandler {
             // Prevent overscroll at the top
             if (currentScroll <= 0 && deltaY > 0) {
                 e.preventDefault();
-                return false;
+                return;
             }
 
             // Prevent overscroll at the bottom
             if (currentScroll >= maxScroll && deltaY < 0) {
                 e.preventDefault();
-                return false;
+                return;
             }
         }, { passive: false });
 
-        document.addEventListener('touchend', (e) => {
+        document.addEventListener('touchend', () => {
             const touchEndTime = Date.now();
             const touchDuration = touchEndTime - touchStartTime;
 
@@ -86,7 +83,5 @@ export class MobileTouchHandler {
                 window.scrollTo(0, maxScroll);
             }
         }, { passive: true });
-
-        console.log('Mobile touch handling setup complete');
     }
 }
